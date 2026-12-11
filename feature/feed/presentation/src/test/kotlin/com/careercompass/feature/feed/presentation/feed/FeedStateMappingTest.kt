@@ -9,7 +9,6 @@ import com.careercompass.feature.feed.presentation.FIXED_CLOCK
 import com.careercompass.feature.feed.presentation.FeedContentState
 import com.careercompass.feature.feed.presentation.FeedEmptyReason
 import com.careercompass.feature.feed.presentation.FeedListingUiModel
-import com.careercompass.feature.feed.presentation.FeedLoadMoreState
 import com.careercompass.feature.feed.presentation.FeedSuitabilityState
 import com.careercompass.feature.feed.presentation.NOON_TODAY
 import com.careercompass.feature.feed.presentation.board
@@ -72,19 +71,6 @@ class FeedStateMappingTest {
             suitabilities(null),
         )
         assertFalse(uiState(null).isProfileNoticeVisible)
-    }
-
-    @Test
-    fun `빈 목록에서 더 찾아보는 중에는 빈 상태 대신 진행 표시를 낸다`() {
-        // 목록이 없으면 진행 표시를 붙일 자리도 없다 — 아무 반응이 없으면 「더 찾아보기」가 죽은 버튼이 된다.
-        val state =
-            FeedViewState(
-                loadState = FeedLoadState.Loaded,
-                nextCursor = "100",
-                loadMore = FeedLoadMoreState.Loading,
-            )
-
-        assertEquals(FeedContentState.Loading, state.toFeedUiState(resources, FIXED_CLOCK).content)
     }
 
     @Test
@@ -206,32 +192,8 @@ class FeedEmptyReasonTest {
     }
 
     @Test
-    fun `커서가 남았으면 검색어나 필터 탓으로 돌리지 않는다`() {
-        // 검색어·마감일은 받아 온 페이지 안에서만 걸러진다 — 앞쪽 페이지가 통째로 걸러진 것과 서버에
-        // 정말 없는 것이 똑같이 빈 목록이다. 그 둘을 가르는 근거는 커서뿐이다.
-        val state =
-            FeedViewState(
-                boards = listOf(board(id = 1)),
-                boardsLoaded = true,
-                nextCursor = "100",
-                query = FeedQuery(searchQuery = "백엔드", unreadOnly = true),
-            )
-
-        assertEquals(FeedEmptyReason.MoreAvailable, reasonOf(state))
-    }
-
-    @Test
-    fun `커서가 남아도 게시판이 0개면 등록이 먼저다`() {
-        // 모을 곳이 없으면 아무리 이어 읽어도 나올 공고가 없다.
-        val state = FeedViewState(boards = emptyList(), boardsLoaded = true, nextCursor = "100")
-
-        assertEquals(FeedEmptyReason.NoBoards, reasonOf(state))
-    }
-
-    @Test
     fun `오프라인 스냅샷에는 커서가 없어 판정이 어긋나지 않는다`() {
-        // showOfflineSnapshot 이 nextCursor 를 비운다 — 저장본을 보면서 「더 찾아보기」를 권하면
-        // 눌러도 갈 곳이 없다.
+        // showOfflineSnapshot 이 nextCursor 를 비운다 — 저장본에는 이어 읽을 다음 페이지가 없다.
         val state =
             FeedViewState(
                 boards = listOf(board(id = 1)),
@@ -323,20 +285,6 @@ class FeedEmptyReasonTest {
             )
 
         assertEquals(FeedEmptyReason.NoBoards, reasonOf(state))
-    }
-
-    @Test
-    fun `커서가 남았으면 사라진 게시판 탓도 하지 않는다`() {
-        // 아직 안 읽은 페이지가 있으면 「없다」고 말할 근거가 없다 — 조건을 빼라고 할 자리가 아니다.
-        val state =
-            FeedViewState(
-                boards = listOf(board(id = 1)),
-                boardsLoaded = true,
-                nextCursor = "100",
-                query = FeedQuery(boardIds = setOf(9L)),
-            )
-
-        assertEquals(FeedEmptyReason.MoreAvailable, reasonOf(state))
     }
 
     @Test

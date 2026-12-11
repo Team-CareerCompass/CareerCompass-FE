@@ -98,8 +98,8 @@ public fun FeedContent(
  * host has no further pages to offer.
  *
  * [loadMore] 는 목록 끝의 이어 읽기가 어디까지 왔는지다. 자동 트리거는 [FeedLoadMoreState.Ready] 일 때만
- * 무장하고, 나머지 상태는 목록 끝에 진행 표시·「더 찾아보기」·「다시 시도」 한 줄로 드러난다 — 자동으로
- * 가지 않는 자리를 비워 두면 목록이 끝난 것처럼 보인다.
+ * 무장하고, 나머지 상태는 목록 끝에 진행 표시·「다시 시도」 한 줄로 드러난다 — 자동으로 가지 않는 자리를
+ * 비워 두면 목록이 끝난 것처럼 보인다.
  */
 @Composable
 public fun FeedContent(
@@ -455,10 +455,9 @@ private fun FeedSortRow(
 /**
  * 목록과 그 끝의 이어 읽기 한 줄.
  *
- * **자동 트리거는 [FeedLoadMoreState.Ready] 일 때만 무장한다.** 멈춘 자리([FeedLoadMoreState.Paused])와
- * 실패한 자리([FeedLoadMoreState.Failed])에서도 스크롤로 다시 걸리게 두면, 바닥에 머무른 사용자에게
- * 같은 요청이 끝없이 되풀이된다 — 네트워크가 죽어 있으면 실패만 반복하고, 필터가 다 걸러 내는 구간이면
- * 걸러질 페이지만 계속 받는다. 그 두 자리에서는 이어 갈 길을 [FeedLoadMoreFooter] 의 버튼 하나로만 연다.
+ * **자동 트리거는 [FeedLoadMoreState.Ready] 일 때만 무장한다.** 실패한 자리([FeedLoadMoreState.Failed])에서도
+ * 스크롤로 다시 걸리게 두면, 바닥에 머무른 사용자에게 같은 요청이 끝없이 되풀이된다 — 네트워크가 죽어 있으면
+ * 실패만 반복한다. 그 자리에서는 이어 갈 길을 [FeedLoadMoreFooter] 의 버튼 하나로만 연다.
  */
 @Composable
 private fun FeedListingList(
@@ -528,14 +527,6 @@ private fun FeedLoadMoreFooter(
 
         FeedLoadMoreState.Loading -> {
             FeedLoadingMoreRow()
-        }
-
-        FeedLoadMoreState.Paused -> {
-            FeedLoadMoreActionRow(
-                message = stringResource(R.string.feed_load_more_paused),
-                actionText = stringResource(R.string.feed_load_more_action),
-                onClick = onRetry,
-            )
         }
 
         FeedLoadMoreState.Failed -> {
@@ -990,18 +981,6 @@ private fun FeedEmpty(
                 description = stringResource(R.string.feed_empty_offline_description),
                 actionText = null,
                 onActionClick = null,
-                modifier = modifier,
-            )
-        }
-
-        FeedEmptyReason.MoreAvailable -> {
-            // 유일하게 조건을 되돌리라고 하지 않는 「빈」 화면이다 — 되돌릴 조건이 잘못됐다는 근거가 없고,
-            // 아직 안 읽은 페이지가 남아 있다는 근거만 있다. 그래서 행동도 이어 읽기 하나다.
-            CareerCompassEmptyState(
-                title = stringResource(R.string.feed_empty_more_available_title),
-                description = stringResource(R.string.feed_empty_more_available_description),
-                actionText = stringResource(R.string.feed_load_more_action),
-                onActionClick = { onEvent(FeedUiEvent.LoadMoreSelected) },
                 modifier = modifier,
             )
         }

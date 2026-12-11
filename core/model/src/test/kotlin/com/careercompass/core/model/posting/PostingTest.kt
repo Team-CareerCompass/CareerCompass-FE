@@ -52,6 +52,13 @@ class PostingTest {
         assertThrows(IllegalArgumentException::class.java) { PostingQuery(minScore = 101) }
         assertThrows(IllegalArgumentException::class.java) { PostingQuery(limit = 0) }
         assertThrows(IllegalArgumentException::class.java) { PostingQuery(cursor = " ") }
+        assertThrows(IllegalArgumentException::class.java) { PostingQuery(searchQuery = "") }
+        assertThrows(IllegalArgumentException::class.java) { PostingQuery(searchQuery = " 인턴") }
+        assertThrows(IllegalArgumentException::class.java) {
+            PostingQuery(dueFrom = LocalDate.of(2026, 5, 20), dueTo = LocalDate.of(2026, 5, 19))
+        }
+        PostingQuery(searchQuery = "인턴", dueFrom = LocalDate.of(2026, 5, 20), dueTo = LocalDate.of(2026, 5, 20))
+        PostingQuery(dueTo = LocalDate.of(2026, 5, 20))
     }
 
     private fun posting(

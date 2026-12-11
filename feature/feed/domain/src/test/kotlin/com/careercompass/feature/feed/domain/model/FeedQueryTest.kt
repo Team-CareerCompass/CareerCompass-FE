@@ -1,8 +1,11 @@
 package com.careercompass.feature.feed.domain.model
 
+import com.careercompass.core.model.posting.Posting
 import com.careercompass.core.model.posting.PostingQuery
 import com.careercompass.core.model.posting.PostingSort
 import com.careercompass.core.model.posting.PostingType
+import com.careercompass.feature.feed.domain.TODAY
+import com.careercompass.feature.feed.domain.posting
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -43,20 +46,23 @@ class FeedQueryTest {
     }
 
     @Test
-    fun `빈 필터는 빈 서버 쿼리로 옮긴다`() {
-        val postingQuery = FeedQuery().toPostingQuery(cursor = null)
+    fun `기본 조회는 오늘부터의 마감일 하한만 싣는다`() {
+        val postingQuery = FeedQuery().toPostingQuery(cursor = null, today = TODAY)
 
-        assertEquals(PostingQuery(), postingQuery)
+        assertEquals(PostingQuery(dueFrom = TODAY), postingQuery)
         assertEquals(emptyList<Long>(), postingQuery.boardIds)
         assertEquals(emptyList<PostingType>(), postingQuery.types)
         assertEquals(null, postingQuery.minScore)
         assertFalse(postingQuery.unreadOnly)
+        assertEquals(null, postingQuery.searchQuery)
+        assertTrue(postingQuery.includeNoDueDate)
+        assertFalse(postingQuery.includeExpired)
         assertEquals(PostingSort.CollectedDesc, postingQuery.sort)
         assertEquals(PostingQuery.DEFAULT_LIMIT, postingQuery.limit)
     }
 
     @Test
-    fun `서버 파라미터가 있는 조건은 정렬된 목록으로 옮기고 검색어·마감일은 싣지 않는다`() {
+    fun `모든 조건을 서버 쿼리로 옮기고 집합은 정렬해 싣는다`() {
         val query =
             FeedQuery(
                 types = setOf(PostingType.Contest, PostingType.Recruit),
@@ -65,10 +71,10 @@ class FeedQueryTest {
                 minScore = 80,
                 unreadOnly = true,
                 sort = PostingSort.ScoreDesc,
-                searchQuery = "카카오",
+                searchQuery = " 카카오 ",
             )
 
-        val postingQuery = query.toPostingQuery(cursor = "abc", limit = 50)
+        val postingQuery = query.toPostingQuery(cursor = "abc", today = TODAY, limit = 50)
 
         assertEquals(
             PostingQuery(
@@ -76,12 +82,105 @@ class FeedQueryTest {
                 types = listOf(PostingType.Recruit, PostingType.Contest),
                 minScore = 80,
                 unreadOnly = true,
+                searchQuery = "카카오",
+                dueFrom = TODAY,
+                dueTo = TODAY.plusDays(7),
+                includeNoDueDate = false,
                 sort = PostingSort.ScoreDesc,
                 cursor = "abc",
                 limit = 50,
             ),
             postingQuery,
         )
+    }
+
+    /** 프리셋을 날짜로 푸는 표 — `docs/spec/posting-query-contract.md` 의 표와 한 줄씩 맞는다. */
+    @Test
+    fun `마감일 프리셋은 오늘 기준 절대 날짜로 풀어 싣는다`() {
+        fun due(deadline: FeedDeadlineFilter) = FeedQuery(deadline = deadline).toPostingQuery(cursor = null, today = TODAY)
+
+        assertEquals(PostingQuery(dueFrom = TODAY, includeNoDueDate = true), due(FeedDeadlineFilter.All))
+        assertEquals(
+            PostingQuery(dueFrom = TODAY, dueTo = TODAY.plusDays(7), includeNoDueDate = false),
+            due(FeedDeadlineFilter.WithinWeek),
+        )
+        assertEquals(
+            PostingQuery(dueFrom = TODAY, dueTo = TODAY.plusDays(30), includeNoDueDate = false),
+            due(FeedDeadlineFilter.WithinMonth),
+        )
+        assertEquals(PostingQuery(includeExpired = true, includeNoDueDate = true), due(FeedDeadlineFilter.IncludeExpired))
+    }
+
+    @Test
+    fun `직접 지정 범위는 고른 끝만 싣고 오늘을 얹지 않는다`() {
+        fun due(range: FeedDeadlineFilter.Range) = FeedQuery(deadline = range).toPostingQuery(cursor = null, today = TODAY)
+
+        assertEquals(
+            PostingQuery(dueFrom = NOVEMBER_FIRST, dueTo = NOVEMBER_LAST, includeNoDueDate = false),
+            due(FeedDeadlineFilter.Range(start = NOVEMBER_FIRST, end = NOVEMBER_LAST)),
+        )
+        assertEquals(
+            PostingQuery(dueFrom = NOVEMBER_FIRST, includeNoDueDate = false),
+            due(FeedDeadlineFilter.Range(start = NOVEMBER_FIRST, end = null)),
+        )
+        // 지난 범위를 골라도 includeExpired 를 켜지 않는다 — 범위가 실리면 서버가 오늘 기준 숨김을 얹지 않는다.
+        val past = FeedDeadlineFilter.Range(start = null, end = TODAY.minusDays(1))
+        assertEquals(PostingQuery(dueTo = TODAY.minusDays(1), includeNoDueDate = false), due(past))
+    }
+
+    @Test
+    fun `오프라인 기본 필터는 마감 지난 공고만 숨기고 당일 마감·마감일 없음은 보인다`() {
+        assertEquals(listOf(2L, 3L, 4L, 5L, 6L, 7L), offlineIds(FeedQuery()))
+    }
+
+    @Test
+    fun `오프라인 IncludeExpired 는 마감 지난 공고까지 보인다`() {
+        assertEquals(ALL.map(Posting::id), offlineIds(FeedQuery(deadline = FeedDeadlineFilter.IncludeExpired)))
+    }
+
+    @Test
+    fun `오프라인 WithinWeek·WithinMonth 는 오늘부터 7·30일째까지 포함하고 마감일 없는 공고·지난 공고는 뺀다`() {
+        assertEquals(listOf(2L, 3L), offlineIds(FeedQuery(deadline = FeedDeadlineFilter.WithinWeek)))
+        assertEquals(listOf(2L, 3L, 4L, 5L), offlineIds(FeedQuery(deadline = FeedDeadlineFilter.WithinMonth)))
+    }
+
+    @Test
+    fun `오프라인 Range 는 양 끝을 포함하고 오늘과 무관하며 한쪽만 골라도 된다`() {
+        fun range(
+            start: LocalDate?,
+            end: LocalDate?,
+        ) = offlineIds(FeedQuery(deadline = FeedDeadlineFilter.Range(start = start, end = end)))
+
+        assertEquals(listOf(3L, 4L), range(TODAY.plusDays(7), TODAY.plusDays(8)))
+        assertEquals(listOf(1L), range(TODAY.minusDays(3), TODAY.minusDays(1)))
+        assertEquals(listOf(5L, 6L), range(TODAY.plusDays(30), null))
+        assertEquals(listOf(1L, 2L), range(null, TODAY))
+    }
+
+    @Test
+    fun `오프라인 검색은 제목에 대소문자 무시로 포함되는 공고만 남기고 마감일 필터와 함께 적용된다`() {
+        val postings =
+            listOf(
+                posting(id = 10, title = "2026 KAKAO SW 인턴십", dueDate = TODAY.plusDays(3)),
+                posting(id = 11, title = "kakao 스타일 공모전", dueDate = TODAY.plusDays(20)),
+                posting(id = 12, title = "네이버 신입 채용", dueDate = TODAY.plusDays(3)),
+            )
+
+        assertEquals(listOf(10L, 11L), offlineIds(FeedQuery(searchQuery = " Kakao "), postings))
+        assertEquals(listOf(10L), offlineIds(FeedQuery(searchQuery = "sw 인턴"), postings))
+        assertEquals(emptyList<Long>(), offlineIds(FeedQuery(searchQuery = "라인"), postings))
+        assertEquals(
+            listOf(10L),
+            offlineIds(FeedQuery(deadline = FeedDeadlineFilter.WithinWeek, searchQuery = "kakao"), postings),
+        )
+    }
+
+    /** 유형·게시판·적합도·읽음은 서버 몫이라 스냅샷에 다시 걸지 않는다 — 걸면 온라인과 다른 두 번째 정본이 생긴다. */
+    @Test
+    fun `오프라인 필터는 서버 조건을 흉내 내지 않는다`() {
+        val query = FeedQuery(types = setOf(PostingType.Scholarship), boardIds = setOf(99L), minScore = 80, unreadOnly = true)
+
+        assertEquals(listOf(2L, 3L, 4L, 5L, 6L, 7L), offlineIds(query))
     }
 
     @Test
@@ -144,6 +243,22 @@ class FeedQueryTest {
         assertFalse(copied == base)
     }
 }
+
+private fun offlineIds(
+    query: FeedQuery,
+    postings: List<Posting> = ALL,
+): List<Long> = query.filterOffline(postings, TODAY).map(Posting::id)
+
+private val ALL: List<Posting> =
+    listOf(
+        posting(id = 1, title = "어제 마감", dueDate = TODAY.minusDays(1)),
+        posting(id = 2, title = "오늘 마감", dueDate = TODAY),
+        posting(id = 3, title = "7일 뒤 마감", dueDate = TODAY.plusDays(7)),
+        posting(id = 4, title = "8일 뒤 마감", dueDate = TODAY.plusDays(8)),
+        posting(id = 5, title = "30일 뒤 마감", dueDate = TODAY.plusDays(30)),
+        posting(id = 6, title = "31일 뒤 마감", dueDate = TODAY.plusDays(31)),
+        posting(id = 7, title = "마감일 없음", dueDate = null),
+    )
 
 private val NOVEMBER_FIRST: LocalDate = LocalDate.of(2026, 11, 1)
 private val NOVEMBER_LAST: LocalDate = LocalDate.of(2026, 11, 30)

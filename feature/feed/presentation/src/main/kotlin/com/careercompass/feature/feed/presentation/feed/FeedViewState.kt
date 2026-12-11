@@ -157,11 +157,10 @@ public data class FeedViewState(
     public val userName: String? get() = profile?.name
 
     /**
-     * 서버에 아직 더 남았는가 — **목록이 비어 있어도** 커서가 남았으면 끝이 아니다.
+     * 서버에 아직 더 남았는가 — 이어 읽기 잠금(`FeedScreen`)이 여기에 기댄다.
      *
-     * 검색어·마감일은 서버 파라미터가 없어 받아 온 페이지 안에서만 걸러진다([FeedQuery.filterClientSide]).
-     * 그래서 「받은 것이 없다」와 「서버에 없다」가 다르고, 이 값이 둘을 가른다 — 빈 목록의 사유 판정
-     * (`toEmptyReason`)과 이어 읽기 잠금(`FeedScreen`)이 모두 여기에 기댄다.
+     * 조건은 서버가 모두 거르므로 목록이 비면 커서도 없다(`FeedViewModel` 이 목록을 늘리지 못한 페이지의
+     * 커서를 버린다). 그래서 빈 목록에서는 언제나 거짓이다.
      */
     public val hasNext: Boolean get() = nextCursor != null
 
