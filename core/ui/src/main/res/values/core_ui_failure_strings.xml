@@ -62,6 +62,10 @@
     <string name="core_ui_failure_board_blocked_title">자동 수집이 허용되지 않는 사이트예요</string>
     <string name="core_ui_failure_board_blocked_description">사이트가 수집을 막아 두었어요. 다른 게시판 주소로 등록해 주세요</string>
 
+    <!-- 코드를 모르는 409·422 -->
+    <string name="core_ui_failure_rejected_title">지금은 처리할 수 없는 요청이에요</string>
+    <string name="core_ui_failure_rejected_description">같은 내용으로는 다시 보내도 결과가 같아요. 내용을 바꿔서 시도해 주세요</string>
+
     <!-- RATE_LIMITED (429) -->
     <string name="core_ui_failure_rate_limited_title">요청이 너무 많아요</string>
     <string name="core_ui_failure_rate_limited_description">잠시 후 다시 시도해 주세요</string>
