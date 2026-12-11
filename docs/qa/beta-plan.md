@@ -160,7 +160,9 @@
 | 6 | 등록이 끝난다 | 등록 화면이 닫히고 들어온 화면으로 그대로 돌아온다. 이 대본은 1번에서 피드로 들어왔으므로 돌아오는 곳도 피드다. 별도의 완료 안내는 없다 | `[코드]` 완료 안내가 없는 것은 의도다(`BoardRegisterScreen`). 돌아가는 곳을 고르지 않고 한 칸 물러나기만 한다(`FeedNavHost` 의 `popBack`) |
 | 7 | 돌아온 피드를 본다 | `아직 모인 공고가 없어요` 와 `등록한 게시판에 새 글이 올라오면 여기에 쌓여요`, 그리고 한 줄 더 `등록한 게시판을 %1$s 확인하고 있어요` | `[코드]` 셋째 줄은 켜져 있는 게시판이 있을 때만 붙고 `%1$s` 에는 가장 짧은 수집 주기가 들어간다(`FeedStateMapping` 의 `toCollectNotice`). 여기서부터는 수집 주기가 도는지를 보는 며칠짜리 관찰이다 |
 
-#### 게시판 목록은 열 자리가 없다
+#### 게시판 목록의 입구
+
+이 절의 결함은 [#509](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/509) 로 고쳐졌다. 필터 시트의 「게시판 관리」 버튼이 입구이고, 아래는 고치기 전에 쓴 관찰 계획이다.
 
 `내 게시판` 화면([`BoardListScreen`](../../feature/feed/presentation/src/main/kotlin/com/careercompass/feature/feed/presentation/board/BoardListScreen.kt))은 만들어져 있고 내비게이션 그래프에도 등록돼 있지만, 그리로 가는 손짓이 앱에 없다. 그 화면을 여는 신호(`FeedIntent.RequestBoardList`)를 내보내는 자리가 프로덕션 코드에 없고 단위 테스트 도우미에만 있다. 그래서 참가자는 `수집 중`·`아직 수집 전` 같은 목록의 표시를 볼 수 없다. 대본의 성공 기준에서 그 둘을 뺀 이유가 이것이다.
 
