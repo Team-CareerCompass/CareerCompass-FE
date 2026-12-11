@@ -37,7 +37,7 @@
 다르게 재면 이렇다.
 
 - 기능이 실제로 도는지로 재면 0% 다. 명세서 F1~F4 중 사용자가 끝까지 쓸 수 있는 기능이 없다. 수집도 분석도 생성도 서버가 하는 일이고, 앱은 가짜 응답 위에서 검증된다. 시연을 요구받으면 이 숫자가 보이는 숫자다.
-- 앱 담당자 한 사람 몫으로 재면 90% 를 넘는다. `core`·`onboarding`·`feed`·`careercompass`·`platform` 은 구현이 끝났고, 그 담당의 열린 이슈는 전부 남을 기다리는 것이다. 2026-12-11 에 다시 세면 그 담당의 이슈는 186건이 닫히고 8건이 열려 있다. 열린 8건 중 4건은 서버가 배포된 날 구현해 PR 로 올렸고, 나머지 4건은 통합 QA 라운드와 그 뒤에 오는 베타, 매뉴얼, 보고서 확정이다. 자세한 것은 아래 정일혁이 맡은 것에 있다.
+- 앱 담당자 한 사람 몫으로 재면 90% 를 넘는다. `core`·`onboarding`·`feed`·`careercompass`·`platform` 은 구현이 끝났고, 그 담당의 열린 이슈는 전부 남을 기다리는 것이다. 2026-12-11 에 다시 세면 그 담당의 이슈는 186건이 닫히고 8건이 열려 있다. 열린 8건 중 4건은 서버가 배포된 날 구현해 병합했고, 나머지 4건은 통합 QA 라운드와 그 뒤에 오는 베타, 매뉴얼, 보고서 확정이다. 자세한 것은 아래 정일혁이 맡은 것에 있다.
 
 ## 기능별 구현 범위
 
@@ -59,7 +59,7 @@
 
 어느 기능 행에도 안 들어가는 공통 기반도 통째로 열려 있다. 서버 골격과 공통 응답·페이징 규약([BE #1](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/1)~[BE #9](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/9)), AI 게이트웨이([AI #1](https://github.com/Team-CareerCompass/CareerCompass-AI/issues/1)~[AI #6](https://github.com/Team-CareerCompass/CareerCompass-AI/issues/6)) 다.
 
-앱에서 구현이라고 적은 것은 화면과 상태 처리까지다. 그 화면이 실제 데이터로 도는 것은 서버가 선 뒤에 [#265](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/265) 에서 확인한다. 구현이라고 적은 칸에도 서버 계약이 빈 데가 있지만, 화면과 상태 처리가 서 있으므로 그것을 미구현으로 내리지 않는다. 그런 공백은 칸이 아니라 이슈로 따로 추적한다. 9월에는 두 가지가 그랬다. 공고 조회에 검색어·마감일 파라미터가 없어 피드가 클라이언트에서 거르던 것([#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159))과 refresh 재사용 정책이 안 정해졌던 것([#79](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/79))이다. 둘 다 2026-12-11 에 실서버에서 서버 쪽 구현을 확인했고, 앱 쪽 변경은 PR [#494](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/494)·[#491](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/491) 로 올라가 있다.
+앱에서 구현이라고 적은 것은 화면과 상태 처리까지다. 그 화면이 실제 데이터로 도는 것은 서버가 선 뒤에 [#265](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/265) 에서 확인한다. 구현이라고 적은 칸에도 서버 계약이 빈 데가 있지만, 화면과 상태 처리가 서 있으므로 그것을 미구현으로 내리지 않는다. 그런 공백은 칸이 아니라 이슈로 따로 추적한다. 9월에는 두 가지가 그랬다. 공고 조회에 검색어·마감일 파라미터가 없어 피드가 클라이언트에서 거르던 것([#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159))과 refresh 재사용 정책이 안 정해졌던 것([#79](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/79))이다. 둘 다 2026-12-11 에 실서버에서 서버 쪽 구현을 확인했고, 앱 쪽 변경은 PR [#494](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/494)·[#491](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/491) 로 병합됐다.
 
 ## 역할별 실제 기여
 
@@ -98,14 +98,14 @@
 
 커밋을 모듈별로 나누면(병합 커밋 제외, 제목의 scope 기준) `platform` 45, `core` 44, `feed` 40, `onboarding` 39, `careercompass` 26 이다. 대부분이 8월과 9월에 들어갔다. 그 뒤로는 앱 쪽에 남은 일이 서버를 기다리는 것뿐이었다.
 
-서버가 배포된 뒤 한 일은 이렇다. 2026-12-11 에 서버 주소를 받아 실서버에 로그인하고 인증·프로필·공고 조회·오류 응답을 호출해 계약을 대조했다. 그날 서버를 기다리던 이슈 네 건을 구현해 PR 로 올렸다.
+서버가 배포된 뒤 한 일은 이렇다. 2026-12-11 에 서버 주소를 받아 실서버에 로그인하고 인증·프로필·공고 조회·오류 응답을 호출해 계약을 대조했다. 그날 서버를 기다리던 이슈 네 건을 구현했고 PR 네 개가 모두 병합됐다.
 
 | 이슈 | 내용 | PR |
 |---|---|---|
 | [#355](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/355) | 쓰기 응답의 형태를 서버 구현으로 확정 | [#493](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/493) (병합) |
 | [#359](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/359) | 코드를 모르는 400·409·422 를 재시도 없는 실패로 분류 | [#492](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/492) (병합) |
-| [#79](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/79) | 토큰 재발급의 일시 실패를 대기자와 공유 | [#491](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/491) |
-| [#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159) | 공고 검색어·마감일을 서버 필터로 전환 | [#494](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/494) |
+| [#79](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/79) | 토큰 재발급의 일시 실패를 대기자와 공유 | [#491](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/491) (병합) |
+| [#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159) | 공고 검색어·마감일을 서버 필터로 전환 | [#494](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/494) (병합) |
 
 정일혁 몫으로 남은 것은 네 건이고 순서가 정해져 있다. 통합 QA 라운드([#265](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/265))를 돌아야 베타([#266](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/266))를 열 수 있고, 그 둘의 수치가 나와야 이 보고서를 확정한다([#283](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/283)). 사용자 매뉴얼([#268](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/268))은 For You 와 알림 화면이 붙은 뒤에, 스크린샷과 개인정보처리방침([#274](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/274))은 서버의 개인정보 처리 결정 뒤에 쓴다.
 
