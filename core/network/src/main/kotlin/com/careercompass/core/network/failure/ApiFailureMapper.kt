@@ -139,10 +139,14 @@ public fun ApiException.toDataFailure(): Throwable =
         }
 
         else -> {
+            // 코드를 모를 때의 안전망 — 상태 코드만으로 확정되는 사실까지만 옮긴다. 400·409·422 는 같은 요청을
+            // 다시 보내도 같은 답이 오는 결정적 실패라, 원본으로 흘리면 「잠시 후 다시」와 재시도 버튼이 붙는다(#359).
             when (status) {
+                400 -> CoreDataFailure.InvalidInput(code, field, this)
                 401 -> CoreDataFailure.Unauthorized(code, this)
                 403 -> CoreDataFailure.Forbidden(code, this)
                 404 -> CoreDataFailure.NotFound(code, this)
+                409, 422 -> CoreDataFailure.Rejected(code, this)
                 429 -> CoreDataFailure.RateLimited(code, this)
                 503 -> CoreDataFailure.ServiceUnavailable(code, this)
                 in 500..599 -> CoreDataFailure.ServerError(code, this)

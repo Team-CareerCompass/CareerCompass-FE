@@ -88,6 +88,7 @@ public enum class FailureKind {
     ProfileIncomplete,
     ParsingFailed,
     BoardBlocked,
+    Rejected,
     RateLimited,
     ServiceUnavailable,
     Unexpected,
@@ -133,6 +134,7 @@ private fun CoreDataFailure.dataFailureKind(): FailureKind =
         is CoreDataFailure.ProfileIncomplete -> FailureKind.ProfileIncomplete
         is CoreDataFailure.ParsingFailed -> FailureKind.ParsingFailed
         is CoreDataFailure.BoardBlocked -> FailureKind.BoardBlocked
+        is CoreDataFailure.Rejected -> FailureKind.Rejected
         is CoreDataFailure.RateLimited -> FailureKind.RateLimited
         is CoreDataFailure.ServiceUnavailable -> FailureKind.ServiceUnavailable
         is CoreDataFailure.ServerError -> FailureKind.Unexpected
@@ -234,6 +236,15 @@ public fun FailureKind.display(
             FailureDisplay(
                 titleRes = R.string.core_ui_failure_board_blocked_title,
                 descriptionRes = R.string.core_ui_failure_board_blocked_description,
+                action = FailureAction.None,
+            )
+        }
+
+        // 무엇이 막았는지 모르므로 명사를 말하지 않는다. 확실한 것은 그대로 다시 보내도 같은 답이라는 사실뿐이다.
+        FailureKind.Rejected -> {
+            FailureDisplay(
+                titleRes = R.string.core_ui_failure_rejected_title,
+                descriptionRes = R.string.core_ui_failure_rejected_description,
                 action = FailureAction.None,
             )
         }

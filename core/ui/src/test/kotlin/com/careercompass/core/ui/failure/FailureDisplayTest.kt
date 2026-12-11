@@ -79,7 +79,9 @@ class FailureDisplayTest {
      */
     @Test
     fun `표의 모든 행은 코드나 전송 실패로 닿는다`() {
-        val reachable = specRows.map(SpecRow::kind).toSet() + FailureKind.NoConnection + FailureKind.Timeout
+        // Rejected 는 코드가 아니라 상태 코드(코드를 모르는 409·422)로 닿는다 — ApiFailureMapperTest 가 그 길을 본다.
+        val reachable =
+            specRows.map(SpecRow::kind).toSet() + FailureKind.NoConnection + FailureKind.Timeout + FailureKind.Rejected
 
         assertEquals(FailureKind.entries.toSet(), reachable)
     }
@@ -95,6 +97,16 @@ class FailureDisplayTest {
             offline.toFailureDisplay().titleRes,
             timedOut.toFailureDisplay().titleRes,
         )
+    }
+
+    @Test
+    fun `코드를 모르는 거절은 재시도 없이 문구만 말한다`() {
+        val rejected = CoreDataFailure.Rejected("HTTP_409", cause)
+
+        assertEquals(FailureKind.Rejected, rejected.toFailureKind())
+        assertEquals(FailureAction.None, rejected.toFailureDisplay().action)
+        assertTrue(rejected.toFailureDisplay().title(resources).isNotBlank())
+        assertTrue(rejected.toFailureDisplay().description(resources).isNotBlank())
     }
 
     @Test
@@ -121,6 +133,7 @@ class FailureDisplayTest {
                 FailureKind.DuplicateBoard,
                 FailureKind.BoardBlocked,
                 FailureKind.PermissionDenied,
+                FailureKind.Rejected,
             )
 
         pointless.forEach { kind ->
