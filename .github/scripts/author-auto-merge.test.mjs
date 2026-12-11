@@ -8,7 +8,7 @@ const execute = new (Object.getPrototypeOf(async function () {}).constructor)("g
 
 function fixture(overrides = {}) {
     const pr = {
-        number: 1, node_id: "PR_1", user: { login: "1hyok" }, state: "open", draft: false,
+        number: 1, node_id: "PR_1", user: { login: "OnlyReadOneBook" }, state: "open", draft: false,
         head: { sha: "current-head", repo: { full_name: "Team-CareerCompass/CareerCompass-FE" } },
         base: { ref: "develop", repo: { full_name: "Team-CareerCompass/CareerCompass-FE" } },
         ...overrides,
@@ -29,7 +29,7 @@ function fixture(overrides = {}) {
             list: async () => ({ data: [pr] }),
             merge: async args => { calls.push({ type: "merge", args }); return { data: { merged: true } }; },
         }, issues: {
-            get: async ({ issue_number }) => ({ data: { state: "open", assignees: [{ login: "1hyok" }], ...issues[issue_number] } }),
+            get: async ({ issue_number }) => ({ data: { state: "open", assignees: [{ login: "OnlyReadOneBook" }], ...issues[issue_number] } }),
             update: async args => { calls.push({ type: "close", args }); },
         } },
         paginate: async () => [pr],
@@ -45,7 +45,7 @@ function fixture(overrides = {}) {
 
 test("only the current API author can receive automatic merge", async () => {
     const f = fixture({ user: { login: "another-author" } });
-    f.context.payload.pull_request.user = { login: "1hyok" };
+    f.context.payload.pull_request.user = { login: "OnlyReadOneBook" };
     await f.run();
     assert.deepEqual(f.calls, []);
 });

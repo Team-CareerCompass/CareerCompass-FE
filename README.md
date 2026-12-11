@@ -62,11 +62,11 @@ FE 2인. 경계는 **모듈 소유권**이고, 단일 정본은 `.github/scripts
 
 | 모듈 | 범위 | 담당 |
 | --- | --- | --- |
-| `core` | 디자인 시스템·네트워크·인증 | 정일혁 (`@1hyok`) |
-| `careercompass` | 앱 셸·내비게이션 | 정일혁 (`@1hyok`) |
-| `onboarding` | 스플래시·로그인·지문 로그인·온보딩 4단계 | 정일혁 (`@1hyok`) |
-| `feed` | 공고 피드·필터·공고 상세(채용/공모전)·원문 | 정일혁 (`@1hyok`) |
-| `platform` | CI·빌드·릴리스·저장소 운영 | 정일혁 (`@1hyok`) |
+| `core` | 디자인 시스템·네트워크·인증 | 정일혁 (`@OnlyReadOneBook`) |
+| `careercompass` | 앱 셸·내비게이션 | 정일혁 (`@OnlyReadOneBook`) |
+| `onboarding` | 스플래시·로그인·지문 로그인·온보딩 4단계 | 정일혁 (`@OnlyReadOneBook`) |
+| `feed` | 공고 피드·필터·공고 상세(채용/공모전)·원문 | 정일혁 (`@OnlyReadOneBook`) |
+| `platform` | CI·빌드·릴리스·저장소 운영 | 정일혁 (`@OnlyReadOneBook`) |
 | `editor` | AI 자소서 초안 생성·에디터·재생성·저장/이력 | 이준혁 (`@Sadturtleman`) |
 | `profile` | 마이·프로필 편집·경험 카드 5종·과거 자소서 | 이준혁 (`@Sadturtleman`) |
 | `foryou` | For You·커리어 로드맵·강점 Export | 이준혁 (`@Sadturtleman`) |
