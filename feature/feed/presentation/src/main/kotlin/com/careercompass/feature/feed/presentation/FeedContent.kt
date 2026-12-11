@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +32,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -129,11 +131,20 @@ public fun FeedContent(
             }
 
             is FeedContentState.Empty -> {
-                FeedEmpty(
-                    reason = content.reason,
-                    onEvent = onEvent,
-                    modifier = Modifier.weight(1f),
-                )
+                // 빈 안내도 세로 스크롤 영역 안에 둔다 — 당겨서 새로고침은 스크롤 가능한 자식이 있어야
+                // 전달돼, 이것이 없으면 「아직 모인 공고가 없어요」에서 당겨도 목록을 다시 받지 못한다(#510).
+                // 높이를 보이는 영역에 맞춰 안내가 가운데에 그대로 놓이게 한다.
+                BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    FeedEmpty(
+                        reason = content.reason,
+                        onEvent = onEvent,
+                        modifier =
+                            Modifier
+                                .verticalScroll(rememberScrollState())
+                                .fillMaxWidth()
+                                .height(maxHeight),
+                    )
+                }
             }
 
             is FeedContentState.Loaded -> {
