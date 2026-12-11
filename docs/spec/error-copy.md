@@ -38,23 +38,25 @@
 | `PROFILE_INCOMPLETE` | 422 | `ProfileIncomplete` | 프로필이 아직 비어 있어요 | 기본 정보를 채우면 적합도를 계산할 수 있어요 | 프로필 입력하기 | ❌ |
 | `PARSING_FAILED` | 422 | `ParsingFailed` | 공고를 읽지 못했어요 | 원문 형식을 알아보지 못했어요. 원문 보기로 확인해 주세요 | 없음 | ❌ |
 | `BOARD_BLOCKED` | 422 | `BoardBlocked` | 자동 수집이 허용되지 않는 사이트예요 | 사이트가 수집을 막아 두었어요. 다른 게시판 주소로 등록해 주세요 | 없음 | ❌ |
+| (코드 미확인) | 409·422 | `Rejected` | 지금은 처리할 수 없는 요청이에요 | 같은 내용으로는 다시 보내도 결과가 같아요. 내용을 바꿔서 시도해 주세요 | 없음 | ❌ |
 | `RATE_LIMITED` | 429 | `RateLimited` | 요청이 너무 많아요 | 잠시 후 다시 시도해 주세요 | 재시도 | ✅ |
 | `LLM_UNAVAILABLE` | 503 | `ServiceUnavailable` | 서비스가 잠시 점검 중이에요 | AI 분석 서버를 손보고 있어요. 조금 뒤에 다시 열어 주세요 | 재시도 | ✅ |
 | `INTERNAL_ERROR` | 500·5xx | `Unexpected` | 문제가 생겼어요 | 잠시 후 다시 시도해 주세요 | 재시도 | ✅ |
 | (사유 미확인) | — | `Unexpected` | (위와 같음) | (위와 같음) | 재시도 | ✅ |
 
-코드 14종 · 갈래 14개다. **코드와 갈래는 1:1 이 아니다.**
+코드 14종 · 갈래 15개다. **코드와 갈래는 1:1 이 아니다.**
 
 - `AUTH_REQUIRED` · `AUTH_INVALID` → `AuthExpired` 하나. 사용자가 할 일이 「다시 로그인」으로 같다.
 - `RESOURCE_NOT_FOUND` · `POSTING_NOT_FOUND` → `NotFound` 하나. 「없어졌다」는 같은 사실이고, 없어진 것이 무엇인지는 화면 문맥이 말한다.
 - `INTERNAL_ERROR` 와 정체를 모르는 실패 → `Unexpected` 하나. 사용자에게는 같은 말이다. 관측용 분류는 이 접힘과 무관하게 원본을 다시 읽는다(`core:common` 의 `StagedFailureReporting`, #117).
+- 코드를 모르는 실패는 **상태 코드가 말해 주는 데까지만** 옮긴다(`ApiFailureMapper` 의 status 안전망, #359). 400 은 `InvalidInput`, 401·403·404·429·503·5xx 는 각자의 갈래, 409·422 는 `Rejected` 다. 409·422 는 무엇이 막았는지 모르지만 그대로 다시 보내면 같은 답이 온다는 것은 확정이라 재시도를 주지 않는다. 그 밖의 상태(418 등)만 `Unexpected` 로 내려앉는다.
 - 코드 없는 전송 실패는 반대로 **둘로 갈린다** — 연결이 안 된 것(`NoConnection`)과 우리가 기다리다 먼저 끊은 것(`Timeout`). `CoreDataFailure.NetworkUnavailable.isTimeout` 의 판정을 그대로 쓴다(#134).
 
 ## 재시도를 주지 않는 실패
 
 같은 요청을 그대로 다시 보내면 **같은 답이 온다** — 여기에 재시도 버튼을 주면 사용자는 버튼이 있으니 누르고 같은 실패를 다시 만난다.
 
-`PROFILE_INCOMPLETE` · `PARSING_FAILED` · `LIMIT_EXCEEDED` · `DUPLICATE_BOARD` · `BOARD_BLOCKED` · `PERMISSION_DENIED` · `INVALID_INPUT` · 404.
+`PROFILE_INCOMPLETE` · `PARSING_FAILED` · `LIMIT_EXCEEDED` · `DUPLICATE_BOARD` · `BOARD_BLOCKED` · `PERMISSION_DENIED` · `INVALID_INPUT` · 404 · 코드를 모르는 409·422(`Rejected`).
 
 이 중 셋에는 대신 **상황을 실제로 바꾸는 길**이 붙는다: 프로필 채우기 · 정리하기 · 다시 로그인.
 
