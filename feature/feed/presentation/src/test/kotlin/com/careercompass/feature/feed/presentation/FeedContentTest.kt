@@ -50,6 +50,19 @@ class FeedContentTest {
     }
 
     @Test
+    fun emptyState_isVerticallyScrollableSoPullToRefreshReachesIt() {
+        // 당겨서 새로고침은 스크롤 가능한 자식이 있어야 전달된다. 빈 안내가 스크롤 영역 밖에 있으면
+        // 「아직 모인 공고가 없어요」에서 당겨도 목록을 다시 받지 못한다(#510).
+        composeRule.setFeedContent(
+            state = emptyState(FeedEmptyReason.NotCollected(collectNotice = null)),
+        )
+
+        composeRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assertExists()
+    }
+
+    @Test
     fun emptyStateWithoutBoards_offersBoardRegistrationInsteadOfChangingConditions() {
         val events = mutableListOf<FeedUiEvent>()
         composeRule.setFeedContent(state = emptyState(FeedEmptyReason.NoBoards), onEvent = events::add)
