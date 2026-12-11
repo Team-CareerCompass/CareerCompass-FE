@@ -116,7 +116,7 @@ test("incident 본문이 reconcile-issue-metadata 의 판정을 통과한다", a
     assert.equal(inspection.status, "valid", "판정 불가면 일일 스윕이 incident 를 not_planned 로 닫는다");
     assert.equal(inspection.expectedLabel, "bug");
     assert.equal(inspection.expectedAreaLabel, "area:platform");
-    assert.equal(inspection.expectedAssignee, "1hyok");
+    assert.equal(inspection.expectedAssignee, "OnlyReadOneBook");
     assert.deepEqual(inspection.labels, [DEVELOP_VALIDATION_LABEL, "bug", "area:platform"]);
 });
 

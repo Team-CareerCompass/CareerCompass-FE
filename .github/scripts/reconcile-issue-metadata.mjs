@@ -46,11 +46,11 @@ export const AREA_LABEL_BY_MODULE = Object.freeze({
 const JUNHYEOK = "Sadturtleman";
 
 export const ASSIGNEE_BY_MODULE = Object.freeze({
-    careercompass: "1hyok",
-    core: "1hyok",
-    onboarding: "1hyok",
-    feed: "1hyok",
-    platform: "1hyok",
+    careercompass: "OnlyReadOneBook",
+    core: "OnlyReadOneBook",
+    onboarding: "OnlyReadOneBook",
+    feed: "OnlyReadOneBook",
+    platform: "OnlyReadOneBook",
     editor: JUNHYEOK,
     profile: JUNHYEOK,
     foryou: JUNHYEOK,

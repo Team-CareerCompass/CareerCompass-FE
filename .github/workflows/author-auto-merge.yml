@@ -24,7 +24,7 @@ jobs:
       issues: write
     steps:
       # 권한 있는 토큰으로 PR 파일을 실행하지 않고 현재 GitHub 메타데이터만 조회한다.
-      - name: Enable protected auto merge for 1hyok
+      - name: Enable protected auto merge for OnlyReadOneBook
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -41,7 +41,7 @@ jobs:
               for (const issue_number of refs) {
                 const { data: issue } = await github.rest.issues.get({ ...repo, issue_number });
                 if (issue.pull_request || issue.state !== 'open' ||
-                    !issue.assignees.some(user => user.login === '1hyok')) continue;
+                    !issue.assignees.some(user => user.login === 'OnlyReadOneBook')) continue;
                 await github.rest.issues.update({ ...repo, issue_number, state: 'closed', state_reason: 'completed' });
                 core.info(`#${pr.number}: closed assigned issue #${issue_number} after confirmed merge`);
               }
@@ -57,13 +57,13 @@ jobs:
                 ...repo, state: 'closed', sort: 'updated', direction: 'desc', per_page: 100,
               });
               numbers = [...open, ...recent.filter(pr => pr.merged_at)]
-                .filter(pr => pr.user.login === '1hyok' && (!run || pr.head.sha === run.head_sha))
+                .filter(pr => pr.user.login === 'OnlyReadOneBook' && (!run || pr.head.sha === run.head_sha))
                 .map(pr => pr.number);
             }
 
             for (const pull_number of numbers) {
               const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number });
-              if (pr.user.login !== '1hyok' || (pr.state !== 'open' && !pr.merged)) {
+              if (pr.user.login !== 'OnlyReadOneBook' || (pr.state !== 'open' && !pr.merged)) {
                 core.info(`#${pull_number}: author or state is outside the automatic merge scope`);
                 continue;
               }
