@@ -19,6 +19,7 @@ public enum class FeedFailureStage(
     FeedSnapshotSave("feed_snapshot_save"),
     FeedSnapshotLoad("feed_snapshot_load"),
     TodayCount("today_count"),
+    ProfileLoad("profile_load"),
     FilterBoards("filter_boards"),
     Bookmark("bookmark"),
     PostingDetail("posting_detail"),
