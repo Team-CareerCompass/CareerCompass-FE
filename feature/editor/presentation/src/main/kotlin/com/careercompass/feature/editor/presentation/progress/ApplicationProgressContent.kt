@@ -37,7 +37,7 @@ internal fun ApplicationProgressContent(
     onBackClick: () -> Unit,
     onCompleteProfile: () -> Unit,
     modifier: Modifier = Modifier,
-    onEditItem: (Long) -> Unit = {},
+    onEditItem: ((Long) -> Unit)? = null,
 ) {
     val spacing = CareerCompassTheme.spacing
     Column(modifier.fillMaxSize().background(CareerCompassTheme.colors.subtleSurface)) {
@@ -132,7 +132,7 @@ internal fun ApplicationProgressContent(
                         }
                         CareerCompassButton(
                             text = stringResource(R.string.editor_edit_item),
-                            onClick = { onEditItem(item.id) },
+                            onClick = { onEditItem?.invoke(item.id) },
                             enabled = !state.identityMismatch,
                             variant = com.careercompass.core.ui.component.CareerCompassButtonVariant.Ghost,
                         )
