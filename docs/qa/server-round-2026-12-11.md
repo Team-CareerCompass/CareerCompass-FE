@@ -1,0 +1,135 @@
+# 실서버 QA 라운드 2026-12-11
+
+[`server-round-script.md`](server-round-script.md) 의 첫 바퀴다. 본체는
+[#265](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/265).
+
+이 라운드는 **반만 돌았다.** 앱이 무는 요청을 앱이 보내는 모양 그대로 실서버에 보내 응답을 대조하는 것은
+11개 절 전부 했다. 앱 화면을 손으로 도는 것은 로그인 화면까지만 했다. 에뮬레이터의 구글 로그인이 계정
+로그인 화면에서 멈췄기 때문이다(아래 확인하지 못한 것). 그래서 아래 표의 통과는 화면이 아니라 계약에 대한
+판정이고, 화면 판정은 다음 라운드가 채운다.
+
+## 1. 환경
+
+| 무엇 | 값 |
+| --- | --- |
+| 커밋 | `8a2c8f96e41607774ff0105147b6fdce4bce9257` |
+| `versionName` | `1.0+8a2c8f9` (`-dirty` 없음) |
+| `BASE_URL` | `https://52-78-77-205.sslip.io/api/v1/` (debug, `BASE_URL_DEV`) |
+| 기기 | 에뮬레이터, API 36, 1080x2400 @420dpi, override 없음, 실효 411x914dp (`standard`) |
+| 서버 | 2026-12-10 배포분([BE #69](https://github.com/Team-CareerCompass/CareerCompass-BE/pull/69)). 담당 조영탁 |
+| 무대 | 서버 쪽에 따로 세워 달라고 한 무대는 없다. 계정 하나로 직접 만들 수 있는 상태만 돌았다 |
+| 계약 | [`API_SPEC v0.3`](https://github.com/Team-CareerCompass/CareerCompass-BE/blob/main/docs/API_SPEC_v0.1.md) |
+
+계약 대조는 앱의 요청 DTO(`core/network/.../dto/`)와 같은 본문을 HTTP 로 직접 보내고, 응답을 앱의 응답 DTO 가
+요구하는 필수 필드·타입과 맞춰 보는 방식으로 했다. 계정은 테스트 계정 하나를 썼다.
+
+## 2. 결과 요약
+
+판정의 「계약」 열은 요청과 응답이 앱의 DTO 와 맞는가이고, 「화면」 열은 대본의 「보여야 하는 것」을 눈으로
+봤는가다.
+
+| 절 | 계약 | 화면 | 메모 |
+| --- | --- | --- | --- |
+| 1. 로그인 | 통과 | 로그인 화면만 통과 | `POST auth/social/google` 201. 응답 네 필드가 앱 DTO 와 맞는다. 첫 화면의 문구 다섯 개는 대본과 같다. 로그인 뒤는 확인 못 함 |
+| 2. Step 1 기본 정보 | 통과 | 확인 못 함 | `GET`·`PATCH users/me` 200. 학점 5.0 은 서버도 400 `INVALID_INPUT`(field `gpa`)으로 막는다 |
+| 3. Step 2 직무·관심 분야 | 통과 | 확인 못 함 | `PUT job-interests`·`PUT tags` 200. 고른 순서가 `priority` 1·2·3 그대로 돌아온다. 직무 4개와 태그 6개는 422 `LIMIT_EXCEEDED`, 모르는 직무 코드는 400 |
+| 4. Step 3 경험 | 통과 | 확인 못 함 | 다섯 유형 생성 201, 수정·삭제·유형 필터 200. 유형별 `data` 가 보낸 그대로 돌아온다 |
+| 5. Step 4 과거 지원서 | 통과 | 확인 못 함 | TXT 업로드 201. **분류 결과가 업로드 응답에 실려 온다**(항목 3개). 분류 변경 200. 앱이 안 읽는 필드 셋([#502](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/502)) |
+| 6. 게시판 등록 | 통과 | 확인 못 함 | 감지 0.5~0.9초, 미리보기 5건과 날짜가 온다. 등록 201(4.5초), 같은 주소 재등록은 409 `DUPLICATE_BOARD` |
+| 7. 수집 대기 | 통과 | 확인 못 함 | 등록 직후 한 번 수집이 돌아 30초 안에 공고가 쌓였다. `lastCollectedAt` 이 채워진다. 켜고 끄기와 재시도 200 |
+| 8. 피드 | 통과 | 확인 못 함 | 정렬 셋, 유형·게시판·점수·읽지 않음·마감 범위·검색어, 이어 읽기 모두 200 이고 값이 실제로 갈린다. 등급 어휘가 다르다([#500](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/500)) |
+| 9. 공고 상세 | 통과 | 확인 못 함 | 상세·읽음·북마크·초안 시작 200/201. 없는 공고는 404 `POSTING_NOT_FOUND`. 앱이 안 읽는 필드([#501](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/501)·[#504](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/504)) |
+| 10. 적합도 | 통과 | 확인 못 함 | 분석이 끝난 공고에 점수·네 축·강점·약점이 온다. 가중치 40·30·20·10. 분석 전 공고는 `suitability` 가 null |
+| 11. 원문 보기 | 통과 | 확인 못 함 | `rawContent` 와 `url` 이 온다 |
+
+끊김 경로는 요청으로 볼 수 있는 것만 봤다. `POST auth/refresh` 200 으로 새 토큰 쌍과 `expiresIn` 이 오고,
+위조 토큰은 401 `AUTH_INVALID`, 토큰 없음은 401 `AUTH_REQUIRED` 다. 재사용과 logout 범위는
+[`../spec/canon.md`](../spec/canon.md) 의 #79 판정 절에 같은 날 실측이 있다.
+
+에러 코드 14종 중 이번에 실제로 받은 것은 여섯이다. `INVALID_INPUT`, `AUTH_REQUIRED`, `AUTH_INVALID`,
+`POSTING_NOT_FOUND`, `DUPLICATE_BOARD`, `LIMIT_EXCEEDED`. 여섯 모두 [`../spec/error-copy.md`](../spec/error-copy.md)
+의 상태 코드와 같았다. `RESOURCE_NOT_FOUND` 는 같은 날 #359 확인 때 받았다. 나머지 일곱은 유발하지 못했다.
+
+## 3. 계약 드리프트
+
+한 줄이 한 필드다. 앱이 깨지는 줄은 없다. 전부 서버가 더 주는 것을 앱이 안 읽거나, 어휘가 다른 자리다.
+
+| 엔드포인트 | 필드 | 앱이 기대한 것 | 실제로 온 것 | 증상 | 판정 | 이슈 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `GET postings` | `postings[].scoreLabel` | `very_suitable`·`suitable`·`neutral`·`low`(`SuitabilityLabel`) | `"normal"`(점수 50·52) | 모르는 값으로 접고 점수에서 다시 계산한다. 화면은 같다 | 계약 미정 | [#500](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/500) / [BE #71](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/71) |
+| `GET postings/{id}` | `suitability.label` | 위와 같음 | `"normal"` | 위와 같음 | 계약 미정 | 위와 같음 |
+| `GET postings` | `postings[].parseStatus` | 없음(`PostingDto`) | `"pending"`·`"done"` | 버려진다 | 앱 결함 | [#501](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/501) |
+| `GET postings` | `postings[].scoreUnavailableReason` | 없음 | `"analyzing"` 또는 null | 버려진다. 앱이 사유를 추측한다 | 앱 결함 | [#501](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/501) |
+| `GET postings/{id}` | `parseStatus`·`scoreUnavailableReason` | 없음(`PostingDetailDto`) | 위와 같은 값 | 위와 같음 | 앱 결함 | [#501](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/501) |
+| `GET postings/{id}` | `score`·`scoreLabel` | 없음(상세는 `suitability` 로 읽는다) | 카드와 같은 값 | 버려진다. `suitability` 에 같은 값이 있어 잃는 것은 없다 | 계약대로(v0.3) | 없음 |
+| `GET postings/{id}` | `canGenerateApplication` | 없음. 앱은 `type` 으로 판정한다(`supportsApplicationDraft`) | `true` | 버려진다. 서버와 앱의 판정이 갈릴 수 있다 | 앱 결함 | [#501](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/501) 에서 함께 본다 |
+| `GET postings/{id}` | `parsed.qualifications.major` | 없음(`year`·`gpa` 뿐) | `"소방방재융합학과"` | 상세의 지원 자격에 전공이 안 나온다 | 앱 결함 | [#504](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/504) |
+| `POST past-applications/upload` | `fileName` | 없음(`PastApplicationDto`) | `"qa.txt"` | 버려진다 | 앱 결함 | [#502](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/502) |
+| `POST past-applications/upload` | `format` | 없음 | `"txt"` | 버려진다 | 앱 결함 | [#502](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/502) |
+| `POST past-applications/upload` | `extractStatus` | 없음 | `"done"` | 버려진다. `failed` 를 가르지 못한다 | 앱 결함 | [#502](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/502) |
+| `POST auth/social/google` | `user` | 없음(`SocialLoginDto` 는 토큰과 `isNewUser`·`expiresIn`) | `{id, email, name, onboardingDone}` | 버려진다. 앱은 `GET users/me` 로 다시 읽으므로 잃는 것은 없다 | 계약대로 | 없음 |
+
+대본이 미리 적어 둔 네 자리는 이렇게 왔다.
+
+- 날짜와 시각. `dueDate` 는 `2026-12-13`, `collectedAt` 과 `lastCollectedAt` 은 `2026-12-11T07:51:15.894163Z` 꼴이다.
+  소수점 아래가 여섯 자리다. `WireTime.parseInstant` 는 `OffsetDateTime.parse` 라 이 꼴을 읽는다. 화면으로는
+  확인하지 못했다(아래).
+- 커서. 2건씩 끊어 읽으면 첫 쪽 [62, 61], 다음 쪽 [60, 59] 로 겹치지 않고 다음 커서도 달라진다. 끝에서는
+  `nextCursor` 가 null 이다. 형식이 아닌 커서는 400 `INVALID_INPUT`(field `cursor`).
+- 열거값. `type` 은 `recruit`·`scholarship`, 게시판 `status` 는 `active`, `detectStatus` 는 `success`,
+  경험 유형 다섯은 앱 값 그대로다. 어긋난 것은 `scoreLabel` 하나다.
+- 에러 코드. 위 2절에 적었다.
+
+## 4. 확인하지 못한 것
+
+| 무엇 | 왜 |
+| --- | --- |
+| 로그인 뒤의 앱 화면 전부(대본 1절 뒷부분부터 11절까지의 「보여야 하는 것」) | 에뮬레이터에서 「Google 계정으로 로그인」을 누르면 Play 서비스가 계정 선택이 아니라 구글 계정 로그인 화면(Sign in with ease)을 띄운다. 기기에 로그인 가능한 구글 계정이 없다는 뜻이고, 계정 비밀번호를 넣는 것은 사람 몫이라 여기서 멈췄다 |
+| 카카오 로그인 | 카카오 계정 로그인이 필요하다. 시도하지 않았다 |
+| 실기기 | [#265](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/265) 는 실기기를 요구한다. 이번에는 에뮬레이터만 썼다 |
+| 서버가 앱의 구글 ID 토큰을 받는가 | 앱으로 로그인하지 못했으므로 앱이 만든 토큰은 서버에 가지 않았다. 계약 대조에 쓴 로그인은 다른 경로로 받은 구글 ID 토큰이다 |
+| 소수점 여섯 자리 시각이 화면에서 「오늘 수집」으로 보이는가 | 화면을 못 봤다. 파서는 표준 ISO 파서라 읽는다 |
+| 지문 등록(`POST auth/biometric/register`) | 기기에 지문이 없고 로그인 뒤 화면이다 |
+| PDF·DOCX 업로드 | TXT 하나만 올렸다 |
+| 감지 실패 4종, 응답이 늦는 감지 | 그런 게시판 주소를 고르지 않았다. 형식이 아닌 주소와 내부 주소가 400 으로 막히는 것만 봤다 |
+| 게시판 20개 상한 | 계정에 게시판을 20개 만들지 않았다 |
+| 주기가 다른 게시판을 섞은 안내 문구 | 게시판 하나만 등록했다 |
+| 마감 배지 네 가지 중 「오늘 마감」·「마감」 | 수집된 공고의 마감일이 미래 둘과 없음뿐이었다 |
+| 60점 이상·80점 이상 필터의 실효 | 최고 점수가 52점이라 `minScore=60` 은 빈 목록이었다. 빈 것이 맞는 답이지만 걸러진 것을 본 것은 아니다 |
+| 검색어의 실효 | `q=장학` 에 걸리는 공고가 없었다 |
+| `breakdown` 이 빈 응답, `parsed` 가 없는 채 끝난 공고, `rawContent` 가 빈 공고 | 그런 공고가 수집되지 않았다 |
+| 지원서 항목(`formQuestions`)이 있는 공고 | 수집된 세 건 모두 빈 배열이었다. 학사공지 게시판이라 그렇다 |
+| 초안 생성의 진행과 결과 | `POST applications` 가 201 로 초안 id 를 주는 데까지만 봤다 |
+| 503 점검 화면 | 서버가 점검 응답을 내는 창이 없었다 |
+| 액세스 토큰 만료 뒤 앱의 자동 재발급 | 수명이 1800초이고 앱에 로그인하지 못했다 |
+| 오프라인 스냅샷 | 로그인 뒤 화면이다 |
+| 에러 코드 일곱(`PERMISSION_DENIED`·`PROFILE_INCOMPLETE`·`PARSING_FAILED`·`BOARD_BLOCKED`·`RATE_LIMITED`·`LLM_UNAVAILABLE`·`INTERNAL_ERROR`) | 유발하지 못했다 |
+| 공개 증거 대장 기록 | 화면 라운드가 끝난 뒤 한 번에 남긴다 |
+
+## 5. 대본에 없던 것
+
+- **수집된 글이 목록에서 사라진다.** 건국대 학사공지를 등록하자 30초 안에 17건이 목록에 떴고, 몇 분 뒤 3건만
+  남았다. 분석 중이던 14건을 서버가 공고가 아닌 글로 판정해 뺀 것이다(API_SPEC v0.3, BE #65. 목록·유사
+  공고·적합도 대상에서 빠진다). 빠진 공고도 `GET postings/{id}` 로는 200 이 온다. 계약대로지만 앱 화면에서는
+  방금 본 카드가 새로고침 뒤 없어지고, 그 카드로 시작한 초안과 읽음 기록은 남는다. 대본 7절에 이 줄을 더한다.
+- **`isNewUser` 는 「온보딩을 마치지 않았다」도 포함한다.** 같은 계정으로 세 번째 로그인해도 온보딩 전이면
+  true 였고, 온보딩을 마친 뒤에는 false 다(API_SPEC v0.3). 대본 0절의 「계정이 둘 있는가」는 서버가 처음 보는
+  계정이 아니라 온보딩을 안 마친 계정이면 된다.
+- **`onboardingDone` 은 Step 2 저장에서 true 가 된다.** 기본 정보와 직무·태그를 저장하자 true 가 됐고
+  `completion` 은 75 였다. 경험과 과거 지원서를 더하니 100 이 됐다. Step 3·4 를 건너뛴 계정도 서버는 온보딩을
+  마친 것으로 본다.
+- **서버에 학교·직무 목록 엔드포인트가 있다.** `GET /meta/schools`·`GET /meta/job-categories`. 앱은 아직
+  로컬 상수를 쓴다([#503](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/503)).
+- **구글 로그인 창이 죽으면 앱이 「로그인하는 중이에요」에서 돌아오지 않는다.** 응답 없는 Play 서비스를 강제
+  종료하자 앱은 20초 넘게 로딩에 머물렀고 두 버튼이 잠긴 채였다. 에뮬레이터에서 한 번 본 것이고 재현 조건을
+  좁히지 못해 이슈로 내지 않았다. 다음 라운드에서 다시 본다.
+- 대본 8절은 유형 필터의 파라미터를 `types[]` 로 적는다. 앱은 대괄호를 인코딩해 보내고(`types%5B%5D`) 서버는
+  그것과 `types` 를 둘 다 받는다. 인코딩하지 않은 대괄호는 서버 앞단이 400 으로 막는다. 손으로 요청을 보내
+  대조할 때 걸리는 자리다.
+
+## 다음 라운드를 열려면
+
+1. 에뮬레이터나 실기기에 구글 계정을 로그인해 둔다. 그 뒤 「Google 계정으로 로그인」부터 대본 순서대로 돈다.
+2. 서버 쪽에 [`server-round-script.md`](server-round-script.md) 의 「서버가 만들어 줘야 보이는 것」 표를 넘겨
+   무대를 세운다. 이번에 못 본 줄 대부분이 그 표에 있다.
+3. 채용 공고가 실제로 올라오는 게시판을 하나 더 등록한다. 지원서 항목과 60점 이상 공고를 보려면 필요하다.
