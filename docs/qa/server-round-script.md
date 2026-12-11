@@ -60,6 +60,8 @@ adb -s <serial> shell dumpsys package com.cambridge.careercompass_fe | grep vers
 - [ ] 설치된 앱의 `versionName` 접미사가 이번 라운드로 정한 커밋인가. `-dirty` 면 커밋 안 된 변경 위에서
       빌드된 것이라 증거를 그 커밋에 붙일 수 없다.
 - [ ] 기기·화면 프로파일을 확정했는가(`./scripts/qa-device-profile.sh status --json`).
+- [ ] 기기에 구글 계정이 로그인돼 있는가. 없으면 로그인 버튼이 구글 계정 로그인 화면에서 멈춘다. 로그인 뒤 화면만
+      볼 때는 debug 앱에 세션을 넣는 길이 있다([2026-12-11 라운드](server-round-2026-12-11.md) 의 「로그인된 상태를 만든 방법」).
 - [ ] 계정이 둘 있는가. 로그인 응답의 `isNewUser` 가 온보딩과 피드를 가르므로, 온보딩을 마치지 않은 계정 하나와
       마친 계정 하나가 필요하다. 서버는 처음 보는 계정뿐 아니라 온보딩 전인 계정에도 `isNewUser = true` 를
       준다([2026-12-11 라운드](server-round-2026-12-11.md)).
