@@ -3,10 +3,10 @@ package com.careercompass.feature.feed.domain.model
 import com.careercompass.core.model.posting.Posting
 
 /**
- * 피드 한 페이지 — 서버 페이지에 클라이언트 필터(마감일·검색어)를 적용한 결과.
+ * 피드 한 페이지 — 서버가 조회 조건을 모두 적용해 돌려준 결과.
  *
- * 클라이언트 필터로 항목이 줄어들 수 있어 [postings] 가 비어 있어도 [nextCursor] 가 남아 있을 수 있다.
- * 호출자는 목록이 비었다고 끝으로 보지 말고 [hasNext] 로 판단해야 한다.
+ * 서버는 다음 페이지에 실을 항목이 있을 때만 [nextCursor] 를 준다. 그래서 [postings] 가 비면 [nextCursor] 도
+ * 없다 — 빈 페이지가 곧 끝이다.
  */
 public data class FeedPage(
     val postings: List<Posting>,

@@ -28,6 +28,13 @@ internal class PostingRepositoryImpl
                             types = query.types.takeIf { it.isNotEmpty() }?.map(PostingType::wireValue),
                             minScore = query.minScore,
                             unreadOnly = query.unreadOnly.takeIf { it },
+                            q = query.searchQuery,
+                            // LocalDate.toString() 은 ISO-8601(`yyyy-MM-dd`)이다 — 서버가 받는 형식과 응답의 dueDate 눈금이 같다.
+                            dueFrom = query.dueFrom?.toString(),
+                            dueTo = query.dueTo?.toString(),
+                            // 서버 기본값과 같으면 싣지 않는다(unreadOnly 와 같은 규칙).
+                            includeNoDueDate = query.includeNoDueDate.takeIf { !it },
+                            includeExpired = query.includeExpired.takeIf { it },
                             sort = query.sort.wireValue,
                             cursor = query.cursor,
                             limit = query.limit,

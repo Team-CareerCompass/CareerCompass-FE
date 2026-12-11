@@ -113,21 +113,6 @@ class FeedViewModelTest {
         }
     }
 
-    /**
-     * 마감이 지나 클라이언트 필터가 통째로 걸러 내는 페이지 — 커서만 `c1`·`c2`… 로 한 칸씩 나아간다.
-     *
-     * 「받은 것이 없다」와 「서버에 없다」가 갈리는 자리를 그대로 재현한다: 항목은 0건인데 커서는 남는다.
-     */
-    private fun expiredPage(cursor: String?): Result<CursorPage<Posting>> {
-        val followed = cursor?.removePrefix("c")?.toInt() ?: 0
-        return Result.success(
-            CursorPage(
-                items = listOf(posting(id = followed + 1L, dueDate = TODAY.minusDays(1))),
-                nextCursor = "c${followed + 1}",
-            ),
-        )
-    }
-
     @Test
     fun `초기 로드는 첫 페이지·오늘 신규 개수·이름·게시판을 함께 채운다`() {
         val state = viewModel().state.value
@@ -162,6 +147,9 @@ class FeedViewModelTest {
             advanceTimeBy(2)
 
             assertEquals("카카오", viewModel.state.value.query.searchQuery)
+            // 검색은 서버가 한다 — 검색어가 쿼리에 실려 요청 한 번으로 끝난다(이슈 #159).
+            assertEquals(queriesBefore + 1, repository.queries.size)
+            assertEquals(PostingQuery(searchQuery = "카카오", dueFrom = TODAY), repository.queries.last())
             assertEquals(
                 listOf(1L),
                 viewModel.state.value.postings
@@ -240,7 +228,14 @@ class FeedViewModelTest {
         assertTrue(state.query.unreadOnly)
         assertEquals(4, state.activeFilterCount)
         assertEquals(
-            PostingQuery(boardIds = listOf(1L), minScore = 80, unreadOnly = true),
+            PostingQuery(
+                boardIds = listOf(1L),
+                minScore = 80,
+                unreadOnly = true,
+                dueFrom = TODAY,
+                dueTo = TODAY.plusDays(7),
+                includeNoDueDate = false,
+            ),
             repository.queries.last(),
         )
         assertEquals(listOf(1L), state.postings.map(Posting::id))
@@ -523,79 +518,61 @@ class FeedViewModelTest {
         )
     }
 
+    /**
+     * 서버가 준 페이지를 다시 거르지 않는다(이슈 #159). 제목에 검색어가 없는 공고(키워드로 걸린 것)도 그대로
+     * 보여야 한다 — 클라이언트가 제목만 보고 한 번 더 거르면 서버가 찾아 준 결과를 지운다.
+     */
     @Test
-    fun `클라이언트 필터로 빈 페이지가 와도 커서가 있으면 이어 읽는다`() {
-        val expired = posting(id = 1, dueDate = TODAY.minusDays(1))
-        val valid = posting(id = 2, dueDate = TODAY.plusDays(1))
-        val repository =
-            FakePostingRepository(
-                onGetPostings = { query ->
-                    Result.success(
-                        when (query.cursor) {
-                            null -> CursorPage(items = listOf(expired), nextCursor = "1")
-                            else -> CursorPage(items = listOf(valid), nextCursor = null)
-                        },
-                    )
-                },
+    fun `서버가 돌려준 검색 결과는 제목에 검색어가 없어도 그대로 보인다`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val keywordHit = posting(id = 7, title = "2026 하계 채용")
+            val repository =
+                FakePostingRepository(
+                    onGetPostings = { query ->
+                        val items = if (query.searchQuery == "스프링") listOf(keywordHit) else emptyList()
+                        Result.success(CursorPage(items = items, nextCursor = null))
+                    },
+                )
+            val viewModel = viewModel(postingRepository = repository)
+
+            viewModel.onEvent(FeedUiEvent.SearchQueryChanged("스프링"))
+            advanceTimeBy(FeedViewModel.SEARCH_DEBOUNCE_MS + 1)
+
+            assertEquals(
+                listOf(7L),
+                viewModel.state.value.postings
+                    .map(Posting::id),
             )
-
-        val state = viewModel(postingRepository = repository).state.value
-
-        assertEquals(FeedLoadState.Loaded, state.loadState)
-        assertEquals(listOf(2L), state.postings.map(Posting::id))
-        assertNull(state.nextCursor)
-    }
+        }
 
     @Test
-    fun `상한까지 따라가고도 빈손이면 커서를 남기고 더 찾아보기로 선다`() {
-        // 100건을 훑고도 조건에 맞는 것이 없었다 — 「없음」이 아니라 「아직 못 찾음」이다.
-        val repository = FakePostingRepository(onGetPostings = { expiredPage(it.cursor) })
-
-        val state = viewModel(postingRepository = repository).state.value
-
-        assertEquals(FeedLoadState.Loaded, state.loadState)
-        assertTrue(state.postings.isEmpty())
-        assertEquals(FeedLoadMoreState.Paused, state.loadMore)
-        // 커서가 상한만큼 나아간 채 남았다 — 「끝」이 아니라 「여기까지」다.
-        assertEquals("c${FeedViewModel.MAX_EMPTY_PAGE_FOLLOW_UPS}", state.nextCursor)
-        assertTrue(state.hasNext)
-    }
-
-    @Test
-    fun `더 찾아보기는 멈춘 자리에서 다음 상한만큼 이어 읽는다`() {
-        // 상한은 총량이 아니라 한 걸음의 크기다 — 눌러 준 만큼 계속 간다.
-        val valid = posting(id = 99, dueDate = TODAY.plusDays(3))
-        val repository =
-            FakePostingRepository(
-                onGetPostings = { query ->
-                    if (query.cursor == "c5") {
-                        Result.success(CursorPage(items = listOf(valid), nextCursor = null))
-                    } else {
-                        expiredPage(query.cursor)
-                    }
-                },
-            )
+    fun `빈 페이지에 커서가 남아 와도 따라가지 않고 끝으로 본다`() {
+        // 서버가 조건을 거르므로 빈 페이지 뒤에 숨은 결과가 없다 — 커서를 믿고 따라가면 빈 요청만 되풀이한다.
+        val repository = FakePostingRepository(onGetPostings = { Result.success(CursorPage(items = emptyList(), nextCursor = "next")) })
         val viewModel = viewModel(postingRepository = repository)
-        assertEquals(FeedLoadMoreState.Paused, viewModel.state.value.loadMore)
-
-        viewModel.onEvent(FeedUiEvent.LoadMoreSelected)
 
         val state = viewModel.state.value
-        assertEquals(listOf(99L), state.postings.map(Posting::id))
+        assertEquals(FeedLoadState.Loaded, state.loadState)
+        assertTrue(state.postings.isEmpty())
         assertFalse(state.hasNext)
         assertEquals(FeedLoadMoreState.Ready, state.loadMore)
+
+        val queriesBefore = repository.queries.size
+        viewModel.onLoadMore()
+
+        assertEquals(queriesBefore, repository.queries.size)
     }
 
     @Test
-    fun `이어 읽어도 한 건도 늘지 않으면 다시 선다`() {
-        // 「늘었는가」로 재기 때문에 중복만 실려 와도 자동 추적이 여기서 끝난다 — 무한 되풀이가 없다.
+    fun `이어 읽어도 한 건도 늘지 않으면 끝으로 본다`() {
+        // 「늘었는가」로 재기 때문에 중복만 실려 와도 자동 이어 읽기가 여기서 끝난다 — 무한 되풀이가 없다.
         val same = posting(id = 1, dueDate = TODAY.plusDays(3))
         val repository =
             FakePostingRepository(
                 onGetPostings = { Result.success(CursorPage(items = listOf(same), nextCursor = "next")) },
             )
         val viewModel = viewModel(postingRepository = repository)
-        assertEquals(FeedLoadMoreState.Ready, viewModel.state.value.loadMore)
+        assertTrue(viewModel.state.value.hasNext)
 
         viewModel.onLoadMore()
 
@@ -604,7 +581,13 @@ class FeedViewModelTest {
             viewModel.state.value.postings
                 .map(Posting::id),
         )
-        assertEquals(FeedLoadMoreState.Paused, viewModel.state.value.loadMore)
+        assertFalse(viewModel.state.value.hasNext)
+        assertEquals(FeedLoadMoreState.Ready, viewModel.state.value.loadMore)
+
+        val queriesBefore = repository.queries.size
+        viewModel.onLoadMore()
+
+        assertEquals(queriesBefore, repository.queries.size)
     }
 
     @Test
@@ -628,8 +611,8 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun `오프라인 스냅샷은 커서를 비워 더 찾아보기를 걸지 않는다`() {
-        // 스냅샷에는 이어 읽을 다음 페이지가 없다 — 「더 찾아보기」를 권하면 눌러도 갈 곳이 없다.
+    fun `오프라인 스냅샷은 커서를 비워 이어 읽기를 걸지 않는다`() {
+        // 스냅샷에는 이어 읽을 다음 페이지가 없다 — 자동 이어 읽기가 무장하면 실패하는 요청만 나간다.
         val viewModel =
             viewModel(postingRepository = offlinePostings(), snapshotRepository = FakeFeedSnapshotRepository(initial = snapshot(7L)))
 
@@ -1102,6 +1085,29 @@ class FeedViewModelTest {
         assertTrue(state.isOffline)
         assertEquals(listOf(7L), state.postings.map(Posting::id))
     }
+
+    @Test
+    fun `오프라인 목록의 검색은 제목만 본다`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            // 서버는 키워드까지 뒤지지만 스냅샷에는 키워드가 없다 — 오프라인 결과는 서버 결과의 부분집합이다.
+            val snapshots =
+                FakeFeedSnapshotRepository(
+                    initial =
+                        FeedSnapshot(
+                            postings = listOf(posting(id = 7, title = "카카오 인턴"), posting(id = 8, title = "네이버 공채")),
+                            savedAt = FIXED_CLOCK.instant(),
+                        ),
+                )
+            val viewModel = viewModel(postingRepository = offlinePostings(), snapshotRepository = snapshots)
+
+            viewModel.onEvent(FeedUiEvent.SearchQueryChanged("카카오"))
+            advanceTimeBy(FeedViewModel.SEARCH_DEBOUNCE_MS + 1)
+            viewModel.showOfflineSnapshot()
+
+            val state = viewModel.state.value
+            assertTrue(state.isOffline)
+            assertEquals(listOf(7L), state.postings.map(Posting::id))
+        }
 
     @Test
     fun `오프라인 모드에서는 더 불러오기가 돌지 않고 북마크는 안내만 한다`() {

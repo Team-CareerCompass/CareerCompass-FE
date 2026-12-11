@@ -126,35 +126,8 @@ public fun EmptyFeedOfflineSnapshotPreview() {
     )
 }
 
-@PreviewTest
-@Preview(name = "Empty feed - more available", widthDp = 360, heightDp = 772)
-@Composable
-public fun EmptyFeedMoreAvailablePreview() {
-    // 유일하게 조건을 되돌리라고 하지 않는 빈 화면이다 — 검색어가 걸려 있어도 「검색어 지우기」가 아니라
-    // 「더 찾아보기」가 나와야 한다. 골든이 지킬 것은 그 행동 하나다.
-    FeedPreviewSurface(
-        state =
-            emptyFeedPreviewState(FeedEmptyReason.MoreAvailable).copy(
-                searchQuery = "백엔드",
-                activeFilterCount = 2,
-            ),
-    )
-}
-
 // 빈 상태의 큰 글꼴 골든은 두지 않는다 — 같은 부품(core:ui `CareerCompassEmptyState`)의 2.0 배율
 // 골든이 이미 있고, 글자 수는 loaded 화면이 최악이다(docs/testing/screenshot.md 「무엇을 넣고 무엇을 뺐나」).
-
-/**
- * 목록 끝에서 자동 이어 읽기가 선 자리 — 멈춘 사유 한 줄과 이어 갈 버튼.
- *
- * 카드를 둘만 두어 목록 아래가 접히지 않게 한다. 골든이 지킬 것은 카드가 아니라 **끝줄**이다.
- */
-@PreviewTest
-@Preview(name = "Feed - load more paused", widthDp = 360, heightDp = 772)
-@Composable
-public fun FeedLoadMorePausedPreview() {
-    FeedPagingPreviewSurface(loadMore = FeedLoadMoreState.Paused)
-}
 
 @PreviewTest
 @Preview(name = "Feed - load more failed", widthDp = 360, heightDp = 772)

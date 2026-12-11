@@ -61,7 +61,6 @@ BE 저장소에 전했다 — 「진행 중이면 기존 것을 돌려준다」 
 
 | 없는 것 | 막히는 기능 | 이슈 |
 | --- | --- | --- |
-| 공고 조회의 검색어·마감일 파라미터 | 클라이언트 필터로 우회 중이라 페이지 경계에서 조건이 샌다. 서버에 요구할 파라미터와 그 의미는 [`posting-query-contract.md`](posting-query-contract.md) | [#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159) · [BE #56](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/56) |
 | 공고 파싱 실패를 나타내는 필드 | 「점수 산출 불가」의 두 사유(프로필 미입력 / 파싱 실패)를 화면이 가를 수 없다 | [#200](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/200) |
 | 직무·학교 목록 엔드포인트 | 온보딩의 두 피커가 로컬 상수로 돈다 | — |
 | 과거 지원서 응답의 파일 이름·형식 | 목록의 형식 배지(F1-4). `PastApplication` 은 id · label · items · createdAt 뿐이라 화면이 만들어 낼 수 없다 — 라벨에서 확장자를 읽는 우회는 「2024 카카오.pdf 지원서」 같은 값에서 엉뚱한 형식을 읽는다([#121](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/121) 이 이미 밟은 함정이다) | [#180](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/180) · [BE #60](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/60) |
@@ -100,6 +99,10 @@ API_SPEC 에 없던 정책을 서버 구현과 2026-12-11 실서버 호출로 �
 | 소비된 refresh 를 다시 쓰면 | 유예 30초 안이면 200 으로 새 쌍을 준다. 유예 밖이면 401 `AUTH_INVALID` 이고 그 기기 세션 전체(최신 refresh 포함)가 폐기된다 |
 | logout 은 무엇을 무효화하는가 | 본문의 `refreshToken` 또는 `deviceId` 가 가리키는 그 기기의 refresh. 두 번 보내도 200 이고, 둘 다 없으면 400 `INVALID_INPUT` |
 | 액세스 토큰은 언제 죽는가 | 로그아웃이나 세션 폐기 뒤에도 만료(1800초)까지 통한다 |
+
+## 공고 조회의 검색어·마감일 (#159 판정)
+
+`GET /postings` 가 검색어(`q`)와 마감일 범위(`dueFrom`·`dueTo`)를 받게 되어, 앱은 조건을 서버에 싣고 클라이언트 필터 우회를 걷어냈다. 클라이언트 필터는 오프라인 스냅샷을 보여 줄 때만 남는다. 파라미터의 이름·형식·경계·검색 대상은 [`posting-query-contract.md`](posting-query-contract.md) 가 정본이다.
 
 ## 지원서 스트림의 계약 (§6 의 빈 곳, #182 판정)
 

@@ -55,7 +55,7 @@ public sealed interface FeedIntent : MviIntent {
         val event: FeedSortMenuEvent,
     ) : FeedIntent
 
-    /** 이어 읽기 — 목록 끝에 닿았거나(자동) 「더 찾아보기」·「다시 시도」를 눌렀다(수동). */
+    /** 이어 읽기 — 목록 끝에 닿았거나(자동) 실패한 자리에서 「다시 시도」를 눌렀다(수동). */
     public data object LoadMore : FeedIntent
 
     /** 당겨서 새로고침 — 목록은 유지한 채 첫 페이지와 오늘 신규 개수를 다시 받는다. */
@@ -137,14 +137,12 @@ public sealed interface FeedReducerEvent : ReducerEvent {
     public data class PageLoaded(
         val postings: List<Posting>,
         val nextCursor: String?,
-        val loadMore: FeedLoadMoreState,
     ) : FeedReducerEvent
 
     /** 이어 읽은 페이지가 왔다 — 목록에 덧붙인다. */
     public data class MoreLoaded(
         val postings: List<Posting>,
         val nextCursor: String?,
-        val loadMore: FeedLoadMoreState,
     ) : FeedReducerEvent
 
     public data class LoadFailed(
@@ -185,9 +183,9 @@ public sealed interface FeedReducerEvent : ReducerEvent {
  * [reduce] 한 곳이다(#246).
  *
  * - 검색어는 입력 즉시 상태에 반영하고 [SEARCH_DEBOUNCE_MS] 뒤에 재조회한다.
- * - 페이지가 비어도 `nextCursor` 가 남아 있으면 끝이 아니다([FeedPage]) — 항목이 나올 때까지 몇 페이지를 이어 읽는다.
- *   한 번에 [MAX_EMPTY_PAGE_FOLLOW_UPS] 페이지까지만 따라가고, 그러고도 목록이 늘지 않았으면
- *   [FeedLoadMoreState.Paused] 로 서서 「더 찾아보기」를 사용자에게 넘긴다([loadMoreStateAfter]).
+ * - 검색어·마감일을 포함한 모든 조건은 서버가 거른다(이슈 #159). 받은 페이지를 다시 거르지 않으므로 한 번의
+ *   조회는 요청 한 번이고, 목록을 늘리지 못한 페이지는 끝으로 본다([cursorIfGained]). 클라이언트가 직접 거르는
+ *   자리는 오프라인 스냅샷뿐이다([showOfflineSnapshot]).
  * - 북마크는 먼저 뒤집고 실패하면 되돌린다.
  * - 프로필 캐시는 인사말뿐 아니라 적합도 표시 판정에도 쓴다([FeedViewState.isProfileNoticeVisible]).
  * - `401` 은 [FeedViewState.sessionEnded] 로 올리고, 네트워크 단절·서버 점검은 [FeedFailureReason] 으로 구분한다.
@@ -340,12 +338,12 @@ public class FeedViewModel
                             nextCursor = event.nextCursor,
                             loadState = FeedLoadState.Loaded,
                             isRefreshing = false,
-                            loadMore = event.loadMore,
+                            loadMore = FeedLoadMoreState.Ready,
                         ).online()
                 }
 
                 is FeedReducerEvent.MoreLoaded -> {
-                    state.copy(postings = event.postings, nextCursor = event.nextCursor, loadMore = event.loadMore)
+                    state.copy(postings = event.postings, nextCursor = event.nextCursor, loadMore = FeedLoadMoreState.Ready)
                 }
 
                 is FeedReducerEvent.LoadFailed -> {
@@ -543,11 +541,11 @@ public class FeedViewModel
         }
 
         /**
-         * 이어 읽기 — 목록 끝에 닿았거나(자동) 「더 찾아보기」·「다시 시도」를 눌렀다(수동, [FeedUiEvent.LoadMoreSelected]).
+         * 이어 읽기 — 목록 끝에 닿았거나(자동) 「다시 시도」를 눌렀다(수동, [FeedUiEvent.LoadMoreSelected]).
          *
-         * 다음 커서가 없거나 이미 읽는 중이면 무시한다. [FeedLoadMoreState.Paused]·[FeedLoadMoreState.Failed]
-         * 는 **막지 않는다** — 그 둘은 자동 페이징만 서 있는 자리이고, 여기까지 오는 길은 사용자가 누른
-         * 버튼뿐이기 때문이다(자동 트리거는 화면에서 [FeedLoadMoreState.Ready] 일 때만 무장한다).
+         * 다음 커서가 없거나 이미 읽는 중이면 무시한다. [FeedLoadMoreState.Failed] 는 **막지 않는다** — 자동
+         * 페이징만 서 있는 자리이고, 여기까지 오는 길은 사용자가 누른 버튼뿐이기 때문이다(자동 트리거는 화면에서
+         * [FeedLoadMoreState.Ready] 일 때만 무장한다).
          */
         private fun loadMore() {
             val current = currentState
@@ -558,15 +556,14 @@ public class FeedViewModel
             dispatch(FeedReducerEvent.LoadMoreStarted)
             loadMoreJob =
                 viewModelScope.launch {
-                    fetchUntilNonEmpty(query, cursor)
+                    getFeedPage(query, cursor)
                         .onSuccess { page ->
                             val before = currentState.postings
                             val merged = (before + page.postings).distinctBy(Posting::id)
                             dispatch(
                                 FeedReducerEvent.MoreLoaded(
                                     postings = merged,
-                                    nextCursor = page.nextCursor,
-                                    loadMore = page.loadMoreStateAfter(gained = merged.size > before.size),
+                                    nextCursor = page.cursorIfGained(merged.size > before.size),
                                 ),
                             )
                         }.onFailure { throwable ->
@@ -585,13 +582,12 @@ public class FeedViewModel
             loadTodayCount()
             loadJob =
                 viewModelScope.launch {
-                    fetchUntilNonEmpty(query, cursor = null)
+                    getFeedPage(query, cursor = null)
                         .onSuccess { page ->
                             dispatch(
                                 FeedReducerEvent.PageLoaded(
                                     postings = page.postings,
-                                    nextCursor = page.nextCursor,
-                                    loadMore = page.loadMoreStateAfter(gained = page.postings.isNotEmpty()),
+                                    nextCursor = page.cursorIfGained(page.postings.isNotEmpty()),
                                 ),
                             )
                             saveSnapshotIfDefault(query, page.postings)
@@ -641,9 +637,10 @@ public class FeedViewModel
          * 스냅샷에는 다음 커서가 없으므로 이어 읽기는 잠기고, 북마크는 [FeedMessage.OfflineReadOnly] 로 막는다.
          * 검색·필터·정렬은 그대로 재조회를 부르고, 성공하면 [online] 으로 온라인 목록으로 돌아온다.
          *
-         * 스냅샷은 기본 조회의 사본이라 지금 걸린 마감일·검색어가 반영돼 있지 않다 — 조회와 같은 규칙
-         * ([FeedQuery.filterClientSide])을 여기서 한 번 더 적용해, 「마감일 범위」를 걸어 둔 채 오프라인으로
-         * 넘어온 사람이 범위 밖 공고를 보지 않게 한다.
+         * 스냅샷은 기본 조회의 사본이라 지금 걸린 마감일·검색어가 반영돼 있지 않다. 온라인이라면 서버가 걸렀을
+         * 조건인데 여기서는 서버에 물을 수 없으므로 클라이언트가 대신 적용한다([FeedQuery.filterOffline]) —
+         * 「마감일 범위」를 걸어 둔 채 오프라인으로 넘어온 사람이 범위 밖 공고를 보지 않게 한다. 검색은 제목만
+         * 볼 수 있어 서버 결과의 부분집합이 된다(그 함수의 KDoc).
          */
         private fun showOfflineSnapshot() {
             val snapshot = currentState.offlineSnapshot ?: return
@@ -651,7 +648,7 @@ public class FeedViewModel
             loadMoreJob?.cancel()
             dispatch(
                 FeedReducerEvent.OfflineSnapshotShown(
-                    postings = currentState.query.filterClientSide(snapshot.postings, LocalDate.now(clock)),
+                    postings = currentState.query.filterOffline(snapshot.postings, LocalDate.now(clock)),
                     savedAt = snapshot.savedAt,
                 ),
             )
@@ -713,13 +710,12 @@ public class FeedViewModel
             dispatch(FeedReducerEvent.LoadStarted)
             loadJob =
                 viewModelScope.launch {
-                    fetchUntilNonEmpty(query, cursor = null)
+                    getFeedPage(query, cursor = null)
                         .onSuccess { page ->
                             dispatch(
                                 FeedReducerEvent.PageLoaded(
                                     postings = page.postings,
-                                    nextCursor = page.nextCursor,
-                                    loadMore = page.loadMoreStateAfter(gained = page.postings.isNotEmpty()),
+                                    nextCursor = page.cursorIfGained(page.postings.isNotEmpty()),
                                 ),
                             )
                             saveSnapshotIfDefault(query, page.postings)
@@ -734,40 +730,14 @@ public class FeedViewModel
         }
 
         /**
-         * 이번 조회 뒤 이어 읽기를 자동으로 굴릴지, 사용자에게 넘길지 정한다.
+         * 이번 페이지가 목록을 늘렸을 때만 다음 커서를 믿는다 — 늘리지 못했으면 끝으로 본다.
          *
-         * 기준은 「이번에 목록이 늘었는가」 하나다. 커서가 남았는데 한 건도 늘지 않았다면
-         * [fetchUntilNonEmpty] 가 상한([MAX_EMPTY_PAGE_FOLLOW_UPS])까지 따라가고도 빈손으로 온 것이므로
-         * [FeedLoadMoreState.Paused] 로 선다. 여기서 자동으로 계속 따라가면 걸러질 페이지만 끝없이 받게
-         * 되고(데이터·배터리), 반대로 조용히 멈추면 화면이 「끝」이라고 거짓말을 한다 — 그래서 멈추되
-         * 멈췄다고 말하고 이어 갈 버튼을 준다.
-         *
-         * 「늘었는가」로 재는 이유는 **되풀이를 끝내기 위해서**다. 페이지가 겹쳐 와 중복만 실려 와도
-         * (`distinctBy`) 목록은 늘지 않으므로 여기서 선다 — 자동 이어 읽기는 반드시 목록을 늘리거나 멈춘다.
+         * 서버가 조건을 모두 거르므로 다음 페이지가 있으면 이번 페이지에도 항목이 있다. 그런데도 커서만 남고
+         * 목록이 그대로라면(빈 페이지, 또는 겹쳐 온 중복뿐) 그 커서를 따라가도 같은 일이 되풀이될 뿐이다.
+         * 커서를 남겨 두면 바닥에 머무른 화면의 자동 이어 읽기가 같은 요청을 끝없이 보낸다 — 자동 이어 읽기는
+         * 반드시 목록을 늘리거나 끝난다.
          */
-        private fun FeedPage.loadMoreStateAfter(gained: Boolean): FeedLoadMoreState =
-            if (hasNext && !gained) FeedLoadMoreState.Paused else FeedLoadMoreState.Ready
-
-        /**
-         * 클라이언트 필터로 페이지가 통째로 비면 다음 커서를 따라 최대 [MAX_EMPTY_PAGE_FOLLOW_UPS]페이지까지 이어 읽는다.
-         * 그래도 비면 받은 커서를 그대로 돌려줘 호출자가 끝으로 오판하지 않게 한다.
-         */
-        private suspend fun fetchUntilNonEmpty(
-            query: FeedQuery,
-            cursor: String?,
-        ): Result<FeedPage> {
-            val collected = mutableListOf<Posting>()
-            var next = cursor
-            repeat(MAX_EMPTY_PAGE_FOLLOW_UPS) {
-                val page = getFeedPage(query, next).getOrElse { return Result.failure(it) }
-                collected += page.postings
-                next = page.nextCursor
-                if (collected.isNotEmpty() || !page.hasNext) {
-                    return Result.success(FeedPage(postings = collected.toList(), nextCursor = next))
-                }
-            }
-            return Result.success(FeedPage(postings = collected.toList(), nextCursor = next))
-        }
+        private fun FeedPage.cursorIfGained(gained: Boolean): String? = nextCursor.takeIf { gained }
 
         private fun toggleBookmark(postingId: Long) {
             if (currentState.isOffline) {
@@ -836,17 +806,6 @@ public class FeedViewModel
         public companion object {
             /** 검색어 입력 뒤 재조회까지 기다리는 시간. */
             public const val SEARCH_DEBOUNCE_MS: Long = 300L
-
-            /**
-             * 한 번의 이어 읽기가 빈 페이지를 따라가는 상한 — 기본 페이지 크기 기준 100건.
-             *
-             * **한 번에**가 핵심이다. 이 상한은 「거기까지가 전부」라는 뜻이 아니라 「사용자를 한 번 이상
-             * 기다리게 하지 않는다」는 뜻이다. 5회면 왕복 다섯 번(체감 1~2초)이라 진행 표시 없이도 버틸
-             * 만하고, 그 이상 늘리면 아무 반응 없이 멈춘 화면이 된다. 상한에 닿으면 멈추되
-             * [FeedLoadMoreState.Paused] 로 그렇다고 말하고, 사용자가 「더 찾아보기」를 누르면 거기서부터
-             * 다시 5회를 따라간다 — 상한이 총량이 아니라 한 걸음의 크기라, 100건에 갇히지 않는다.
-             */
-            public const val MAX_EMPTY_PAGE_FOLLOW_UPS: Int = 5
         }
     }
 
