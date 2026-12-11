@@ -95,6 +95,18 @@ public sealed class CoreDataFailure(
         cause: Throwable,
     ) : CoreDataFailure("board blocked", code, cause)
 
+    /**
+     * 코드를 알 수 없는 409·422 — 서버가 요청을 읽고 **지금 상태로는 받을 수 없다**고 답한 실패.
+     *
+     * §9 의 409·422 는 전부 고유 코드(`DUPLICATE_BOARD`·`LIMIT_EXCEEDED` 등)를 달고 온다. 여기 닿는 것은
+     * 그 코드가 빠졌거나 앱이 모르는 새 코드가 온 경우뿐이다. 무엇이 막았는지는 모르지만 같은 요청을 그대로
+     * 다시 보내면 같은 답이 온다는 것은 상태 코드만으로 확정된다 — 그래서 일시 오류와 섞지 않는다(#359).
+     */
+    public class Rejected(
+        code: String,
+        cause: Throwable,
+    ) : CoreDataFailure("rejected", code, cause)
+
     /** `RATE_LIMITED` (429). */
     public class RateLimited(
         code: String,

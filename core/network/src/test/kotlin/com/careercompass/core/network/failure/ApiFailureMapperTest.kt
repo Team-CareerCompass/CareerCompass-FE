@@ -52,6 +52,31 @@ class ApiFailureMapperTest {
     }
 
     @Test
+    fun `코드를 모르는 400 은 필드를 보존한 입력 오류가 된다`() {
+        val failure = failure(api("HTTP_400", 400, field = "dueFrom")) as CoreDataFailure.InvalidInput
+
+        assertEquals("dueFrom", failure.field)
+        assertEquals("HTTP_400", failure.code)
+    }
+
+    @Test
+    fun `코드를 모르는 409 는 재시도 없는 거절이 된다`() {
+        val failure = failure(api("HTTP_409", 409)) as CoreDataFailure.Rejected
+
+        assertEquals("HTTP_409", failure.code)
+    }
+
+    @Test
+    fun `코드를 모르는 422 는 재시도 없는 거절이 된다`() {
+        // 봉투는 왔지만 앱이 모르는 새 코드 — 상태 코드가 결정적 실패임을 말해 준다.
+        val original = api("SOMETHING_NEW", 422)
+        val failure = failure(original) as CoreDataFailure.Rejected
+
+        assertEquals("SOMETHING_NEW", failure.code)
+        assertSame(original, failure.cause)
+    }
+
+    @Test
     fun `전송 실패는 NetworkUnavailable 로 옮긴다`() {
         assertTrue(Result.failure<Unit>(UnknownHostException()).mapDataFailure().exceptionOrNull() is CoreDataFailure.NetworkUnavailable)
         assertTrue(Result.failure<Unit>(UnknownHostException()).mapAuthFailure().exceptionOrNull() is CoreAuthFailure.NetworkUnavailable)
