@@ -2,7 +2,7 @@
 
 12월에 확정할 문서다. 지금은 2026-09-06 판이고 매월 말에 갱신한다. 마지막에 한 번에 쓰면 그때 가서 기억으로 복원해야 하고, 계획표([`schedule.md`](schedule.md))의 아홉 행마다 무엇이 실제로 있었는지가 이 문서의 뼈대다.
 
-역할별 실제 기여 절과 정일혁 몫의 남은 것은 2026-12-11 에 다시 세고 고쳤다([#495](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/495)). 그 밖의 절(진척도, 계획 대비 실적, 기능별 구현 범위)은 아직 9월 판 그대로여서 서버와 AI, 앱의 나머지 모듈에 대한 서술이 지금과 다르다. 그 절들은 통합 QA 라운드 뒤 [#283](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/283) 에서 다시 센다.
+역할별 실제 기여 절과 정일혁 몫의 남은 것은 2026-12-11 에 다시 세고 고쳤다([#496](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/496)). 그 밖의 절(진척도, 계획 대비 실적, 기능별 구현 범위)은 아직 9월 판 그대로여서 서버와 AI, 앱의 나머지 모듈에 대한 서술이 지금과 다르다. 그 절들은 통합 QA 라운드 뒤 [#283](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/283) 에서 다시 센다.
 
 ## 한 줄
 
@@ -103,7 +103,7 @@
 | 이슈 | 내용 | PR |
 |---|---|---|
 | [#355](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/355) | 쓰기 응답의 형태를 서버 구현으로 확정 | [#493](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/493) (병합) |
-| [#359](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/359) | 코드를 모르는 400·409·422 를 재시도 없는 실패로 분류 | [#492](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/492) |
+| [#359](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/359) | 코드를 모르는 400·409·422 를 재시도 없는 실패로 분류 | [#492](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/492) (병합) |
 | [#79](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/79) | 토큰 재발급의 일시 실패를 대기자와 공유 | [#491](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/491) |
 | [#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159) | 공고 검색어·마감일을 서버 필터로 전환 | [#494](https://github.com/Team-CareerCompass/CareerCompass-FE/pull/494) |
 
