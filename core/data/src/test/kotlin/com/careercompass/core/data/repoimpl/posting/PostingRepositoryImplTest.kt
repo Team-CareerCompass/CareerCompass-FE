@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class PostingRepositoryImplTest {
     private data class ListCall(
@@ -26,6 +27,11 @@ class PostingRepositoryImplTest {
         val sort: String,
         val cursor: String?,
         val limit: Int,
+        val q: String? = null,
+        val dueFrom: String? = null,
+        val dueTo: String? = null,
+        val includeNoDueDate: Boolean? = null,
+        val includeExpired: Boolean? = null,
     )
 
     private class FakePostingApi : PostingApiService {
@@ -38,11 +44,17 @@ class PostingRepositoryImplTest {
             types: List<String>?,
             minScore: Int?,
             unreadOnly: Boolean?,
+            q: String?,
+            dueFrom: String?,
+            dueTo: String?,
+            includeNoDueDate: Boolean?,
+            includeExpired: Boolean?,
             sort: String,
             cursor: String?,
             limit: Int,
         ): BaseResponse<PostingListDto> {
-            listCalls += ListCall(boardIds, types, minScore, unreadOnly, sort, cursor, limit)
+            listCalls +=
+                ListCall(boardIds, types, minScore, unreadOnly, sort, cursor, limit, q, dueFrom, dueTo, includeNoDueDate, includeExpired)
             return BaseResponse(ok = true, data = PostingListDto(postings = listOf(posting()), nextCursor = ""))
         }
 
@@ -119,6 +131,45 @@ class PostingRepositoryImplTest {
 
             repository.getPostings(PostingQuery()).getOrThrow()
             assertEquals(ListCall(null, null, null, null, "collected_desc", null, 20), api.listCalls.last())
+        }
+
+    @Test
+    fun `검색어와 마감일 조건을 wire 파라미터로 옮기고 서버 기본값과 같은 값은 생략한다`() =
+        runTest {
+            repository
+                .getPostings(
+                    PostingQuery(
+                        searchQuery = "인턴",
+                        dueFrom = LocalDate.of(2026, 9, 6),
+                        dueTo = LocalDate.of(2026, 9, 13),
+                        includeNoDueDate = false,
+                    ),
+                ).getOrThrow()
+
+            assertEquals(
+                ListCall(
+                    boardIds = null,
+                    types = null,
+                    minScore = null,
+                    unreadOnly = null,
+                    sort = "collected_desc",
+                    cursor = null,
+                    limit = 20,
+                    q = "인턴",
+                    dueFrom = "2026-09-06",
+                    dueTo = "2026-09-13",
+                    includeNoDueDate = false,
+                ),
+                api.listCalls.single(),
+            )
+
+            repository.getPostings(PostingQuery(includeExpired = true)).getOrThrow()
+            val expiredCall = api.listCalls.last()
+            assertEquals(true, expiredCall.includeExpired)
+            assertNull(expiredCall.includeNoDueDate)
+            assertNull(expiredCall.dueFrom)
+            assertNull(expiredCall.dueTo)
+            assertNull(expiredCall.q)
         }
 
     @Test

@@ -123,7 +123,6 @@ Figma 09 의 「분석 중」은 화면 한 장인데, **앱에는 화면을 통
 | 앱 시작 | 시스템 스플래시(`installSplashScreen`) | 없음 | 없음 — 시작 목적지가 확정될 때까지 유지한다. 네트워크 왕복은 이 경로에 두지 않는다 |
 | 피드 홈 — 첫 조회 | `FeedLoading`(`FeedContent.kt`, 손으로 그림) | `feed_loading` = 공고를 불러오는 중이에요 | 없음(기다리는 상태) |
 | 피드 홈 — 이어 읽기 | `FeedLoadingMoreRow` | `feed_loading_more` = 공고를 더 불러오는 중이에요 | 없음 |
-| 피드 홈 — 이어 읽기 멈춤 | `FeedLoadMoreActionRow` | `feed_load_more_paused` = 여기까지 찾았어요 | 「더 찾아보기」(`feed_load_more_action`) → `LoadMoreSelected` |
 | 피드 홈 — 이어 읽기 실패 | `FeedLoadMoreActionRow` | `feed_load_more_failed` = 공고를 더 불러오지 못했어요 | 「다시 시도」(`feed_error_retry`) → `LoadMoreSelected` |
 | 피드 카드 — 적합도 | `FeedSuitabilityChip` | `feed_suitability_analyzing` = 분석 중 | 없음 |
 | 공고 상세 — 화면 | `FeedLoadingContent` | `feed_posting_detail_loading` = 공고를 불러오는 중이에요 | 없음 |
@@ -149,13 +148,12 @@ Figma 09 의 「분석 중」은 화면 한 장인데, **앱에는 화면을 통
 
 #### 피드 홈 — 우선순위와 사유별 문구
 
-겹칠 때는 **하나만** 고른다. 순서는 `OfflineSnapshot` > `NoBoards` > `MoreAvailable` > `MissingBoards` > `Search` > `Filter` > `NotCollected` 이고, 기준은 「그 조건을 되돌리면 결과가 달라지는가」다(#127 · #206).
+겹칠 때는 **하나만** 고른다. 순서는 `OfflineSnapshot` > `NoBoards` > `MissingBoards` > `Search` > `Filter` > `NotCollected` 이고, 기준은 「그 조건을 되돌리면 결과가 달라지는가」다(#127 · #206). 검색어·마감일까지 서버가 거르므로 빈 목록 뒤에 안 읽은 페이지가 남는 경우가 없다. 그 경우를 가르던 「아직 못 찾음」 사유(`MoreAvailable`)는 #159 에서 없앴다.
 
 | 사유 | 판정 | 문구(리소스 = 값) | 버튼 → 동작 |
 |---|---|---|---|
 | `OfflineSnapshot` | `isOffline` | `feed_empty_offline_title` = 저장해 둔 목록에는 공고가 없어요 / `feed_empty_offline_description` = 연결되면 최신 공고를 다시 불러와요 | **없음(기다리는 상태)** — 되돌릴 조건이 없고, 조건을 되돌리는 행동은 곧 재조회라 오프라인에서 권하면 실패 화면으로 튄다 |
 | `NoBoards` | `boardsLoaded && boards.isEmpty()` | `feed_empty_no_boards_title` = 아직 등록한 게시판이 없어요 / `feed_empty_no_boards_description` = 학교 공지·채용 사이트를 등록하면 공고를 모아 여기에 보여 드려요 | 「게시판 등록하기」(`feed_empty_no_boards_action`) → `BoardRegisterSelected` → 게시판 등록 화면 |
-| `MoreAvailable` | `hasNext`(커서가 남았다) | `feed_empty_more_available_title` = 여기까지는 찾지 못했어요 / `feed_empty_more_available_description` = 최근 공고부터 차례로 훑어봤어요. 더 찾아보면 나올 수 있어요 | 「더 찾아보기」(`feed_load_more_action`) → `LoadMoreSelected` |
 | `MissingBoards` | `hasDeletedBoardFilter`(조건이 가리키는 게시판이 목록에 없다. **게시판 목록을 받아 본 뒤에만** 이 사유가 된다) | `feed_empty_missing_boards_title` = 고른 게시판 %1$d개가 지워졌어요 / `feed_empty_missing_boards_description` = 조건에서 빼면 다른 공고가 보여요 · 다른 조건이 함께 걸려 있으면 `feed_empty_missing_boards_description_partial` = 이 조건을 뺀 뒤에도 비면 남은 조건을 풀어 보세요 | 「사라진 게시판 조건 빼기」(`feed_empty_missing_boards_action`) → `MissingBoardsCleared`(시트를 열어 주는 것이 아니라 그 조건만 빼고 다시 조회한다) |
 | `Search` | `query.hasSearchQuery` | `feed_empty_search_title` = ‘%1$s’ 검색 결과가 없어요(조회에 실린 검색어) / `feed_empty_search_description` = 다른 낱말로 찾거나 검색어를 지워 보세요 | 「검색어 지우기」(`feed_empty_search_action`) → `SearchQueryChanged("")` |
 | `Filter` | `hasActiveFilter`(시트 조건 + 카테고리 칩) | `feed_empty_filter_title` = 필터에 맞는 공고가 없어요 / `feed_empty_filter_description` = 걸어 둔 조건을 풀면 더 많은 공고를 볼 수 있어요 | 「필터 초기화」(`feed_empty_filter_action`) → `FilterResetSelected` |
@@ -252,7 +250,6 @@ Figma 09 의 「분석 중」은 화면 한 장인데, **앱에는 화면을 통
 | 빈 피드 · 게시판 0개 | **할 수 있다** | 게시판을 등록해야 공고가 모인다 | 「게시판 등록하기」 ✅ |
 | 빈 피드 · 검색어 | **할 수 있다** | 검색어를 지우면 결과가 달라진다 | 「검색어 지우기」 ✅ |
 | 빈 피드 · 필터 | **할 수 있다** | 조건을 풀면 결과가 달라진다 | 「필터 초기화」 ✅ |
-| 빈 피드 · 더 남음 | **할 수 있다** | 아직 안 읽은 페이지가 있다 | 「더 찾아보기」 ✅ |
 | 빈 피드 · 수집 전 | **기다린다** | 첫 수집을 기다리는 중 — 누를 것이 없다. 대신 언제쯤인지 한 줄로 말한다 | 버튼 없음 ✅ |
 | 빈 피드 · 오프라인 스냅샷 | **기다린다** | 되돌릴 조건이 없고, 재조회는 실패 화면으로 튄다 | 버튼 없음 ✅ |
 | 네트워크 실패 | **할 수 있다**(연결 확인 후 재시도 / 스냅샷 보기) | 재시도는 사용자가 연결을 살린 뒤 눌러야 뜻이 있다 | 「다시 시도」 + 스냅샷 있으면 「오프라인 모드로 보기」 ✅ |
@@ -326,7 +323,7 @@ Figma 09 의 「분석 중」은 화면 한 장인데, **앱에는 화면을 통
 | 조작 | 오프라인에서 | 근거 |
 |---|---|---|
 | 목록 읽기 | **된다** — 스냅샷 목록 | 저장해 둔 사본이 있다 |
-| 지금 걸린 조건 적용 | **된다** — 스냅샷에도 같은 클라이언트 필터(`FeedQuery.filterClientSide`)를 한 번 더 건다 | 마감일 범위를 걸어 둔 채 넘어온 사람이 범위 밖 공고를 보지 않게 |
+| 지금 걸린 조건 적용 | **마감일·검색어만 된다** — 온라인에서는 서버가 거르는 조건을 스냅샷에는 클라이언트가 대신 건다(`FeedQuery.filterOffline`). 마감일은 서버와 같은 판정이고, 검색은 제목만 본다(서버는 파싱 키워드까지 뒤지지만 스냅샷 항목에는 키워드가 없다). 유형·게시판·적합도·읽음은 걸지 않는다 | 마감일 범위를 걸어 둔 채 넘어온 사람이 범위 밖 공고를 보지 않게. 검색 결과는 서버 결과의 부분집합이라 안 걸릴 공고가 끼지는 않는다 |
 | 이어 읽기 | **막힌다** — `onLoadMore` 가 즉시 반환한다 | 스냅샷에는 다음 커서가 없다 |
 | 북마크 | **막힌다** — 스낵바 `feed_offline_read_only` = 오프라인에서는 북마크를 바꿀 수 없어요 | 스냅샷은 읽기 전용이다 |
 | 검색·필터·정렬 바꾸기 | **막지 않는다** — 그대로 재조회를 부른다 | 성공하면 온라인 목록으로 돌아온다(`online()` 이 오프라인 표시와 근거를 모두 버린다). 실패하면 다시 실패 화면 |

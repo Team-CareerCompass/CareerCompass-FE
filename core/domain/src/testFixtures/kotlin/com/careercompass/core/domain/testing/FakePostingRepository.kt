@@ -11,7 +11,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * [PostingRepository] fake 정본.
  *
- * 기본 조회는 메모리 목록에 [PostingQuery] 의 유형·게시판·최소 점수·읽지 않음 필터와 정렬을 적용한다.
+ * 기본 조회는 메모리 목록에 [PostingQuery] 의 유형·게시판·최소 점수·읽지 않음·검색어·마감일 필터와 정렬을 적용한다.
+ * 검색어·마감일은 서버 규칙을 따른다 — 검색은 대소문자 무시 부분 문자열, 범위는 양 끝 포함, 마감일 없는 공고는
+ * [PostingQuery.includeNoDueDate] 로 가른다. 다만 [Posting] 에 키워드가 없어 검색은 제목만 보고, 범위 없는 조회의
+ * 「오늘 이전 마감 숨김」([PostingQuery.includeExpired])은 서버 시계의 몫이라 흉내 내지 않는다.
  * 페이징은 `cursor` 를 시작 인덱스로 해석해 [PostingQuery.limit] 개씩 돌려준다.
  */
 public class FakePostingRepository(
@@ -38,6 +41,11 @@ public class FakePostingRepository(
                 .filter { query.boardIds.isEmpty() || it.board.id in query.boardIds }
                 .filter { minScore == null || (it.score ?: -1) >= minScore }
                 .filter { !query.unreadOnly || !it.isRead }
+                .filter { posting -> query.searchQuery?.let { posting.title.contains(it, ignoreCase = true) } != false }
+                .filter { posting ->
+                    val dueDate = posting.dueDate ?: return@filter query.includeNoDueDate
+                    query.dueFrom?.let(dueDate::isBefore) != true && query.dueTo?.let(dueDate::isAfter) != true
+                }
         val sorted =
             when (query.sort) {
                 PostingSort.CollectedDesc -> filtered.sortedByDescending { it.collectedAt }

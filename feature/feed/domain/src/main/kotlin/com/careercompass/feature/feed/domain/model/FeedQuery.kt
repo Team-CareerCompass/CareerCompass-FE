@@ -9,8 +9,9 @@ import java.time.LocalDate
 /**
  * 마감일 필터 — 기능 스펙 F2-3 「필터 조건 · 마감일」(마감 임박순 / 마감일 지정 범위).
  *
- * 마감이 지난 공고는 목록에서 기본 숨김이고 [IncludeExpired]·[Range] 로만 드러난다. 서버 파라미터가 없어
- * 클라이언트에서 적용한다([GetFeedPageUseCase][com.careercompass.feature.feed.domain.usecase.GetFeedPageUseCase]).
+ * 마감이 지난 공고는 목록에서 기본 숨김이고 [IncludeExpired]·[Range] 로만 드러난다. 조회는 서버가 거른다
+ * ([FeedQuery.toPostingQuery] 가 `dueFrom`·`dueTo`·`includeNoDueDate`·`includeExpired` 로 옮긴다). 서버에 닿지
+ * 못해 오프라인 스냅샷을 볼 때만 같은 규칙을 클라이언트가 판정한다([FeedQuery.filterOffline]).
  *
  * enum 이 아니라 sealed 인 이유 — [Range] 만 값(시작·종료일)을 들고 있는데 프리셋과 배타적이다. 「프리셋
  * 하나 + 범위 필드」로 나눠 두면 둘이 어긋난 상태(7일 이내인데 범위도 걸림)가 타입에 남는다.
@@ -57,14 +58,15 @@ public sealed interface FeedDeadlineFilter {
 /**
  * 피드 목록 조회 조건 — 기능 스펙 F2-3 필터·정렬을 한 값으로 묶는다.
  *
- * 유형·게시판·최소 점수·읽지 않음·정렬은 서버 파라미터([toPostingQuery])로 옮기고,
- * [deadline]·[searchQuery] 는 서버 파라미터가 없어 클라이언트에서 적용한다.
+ * 모든 조건을 서버 파라미터([toPostingQuery])로 옮긴다. 클라이언트가 직접 거르는 자리는 오프라인 스냅샷
+ * 하나뿐이고, 거기서도 [deadline]·[searchQuery] 만 본다([filterOffline]).
  *
  * `data class` 가 아닌 이유 — [searchQuery] 를 **앞뒤 공백을 지운 값으로 저장**해야 하는데 data class 는
  * 생성자 인자를 가공해 저장할 수 없다. 대신 [copy]·[equals]·[hashCode]·[toString] 을 직접 제공한다.
  *
  * @property minScore 적합도 하한. [ALLOWED_MIN_SCORES] 의 값만 허용한다 — null 은 「전체」.
- * @property searchQuery 제목 검색어(앞뒤 공백 제거). 빈 문자열이면 검색하지 않는다.
+ * @property searchQuery 검색어(앞뒤 공백 제거). 빈 문자열이면 검색하지 않는다. 서버는 제목과 파싱 키워드를
+ *  대소문자 무시 부분 문자열로 뒤진다.
  */
 public class FeedQuery(
     public val types: Set<PostingType> = emptySet(),
@@ -93,55 +95,72 @@ public class FeedQuery(
 
     /**
      * 서버 `GET /postings` 쿼리로 옮긴다. 집합은 정렬해 실어 같은 조건이면 같은 요청이 되게 한다.
-     * 검색어·마감일 필터는 서버 파라미터가 없어 여기 실리지 않는다.
+     *
+     * 마감일 프리셋은 **절대 날짜로 풀어** 싣는다(`docs/spec/posting-query-contract.md`). 「오늘」의 정본을
+     * 기기 시계 한 곳에 두려는 것이다 — 서버가 자기 시계로 「7일 이내」를 풀면 자정 근처에서 화면의 D-day 와
+     * 하루 어긋난다.
+     *
+     * | [deadline] | `dueFrom` | `dueTo` | `includeNoDueDate` | `includeExpired` |
+     * | --- | --- | --- | --- | --- |
+     * | [FeedDeadlineFilter.All] | 오늘 | | true | |
+     * | [FeedDeadlineFilter.WithinWeek] | 오늘 | 오늘+7 | false | |
+     * | [FeedDeadlineFilter.WithinMonth] | 오늘 | 오늘+30 | false | |
+     * | [FeedDeadlineFilter.IncludeExpired] | | | true | true |
+     * | [FeedDeadlineFilter.Range] | 시작(있으면) | 종료(있으면) | false | |
+     *
+     * 범위가 하나라도 실리면 서버는 「오늘 이전 마감 숨김」을 얹지 않고 그 범위만 본다 — 그래서
+     * [FeedDeadlineFilter.All] 은 `dueFrom`=오늘로 지난 공고를 숨기고, [FeedDeadlineFilter.Range] 는 지난
+     * 날짜를 골라도 결과가 나온다.
+     *
+     * @param today 「오늘」 기준일. 호출자가 주입한 시계로 만든다.
      */
     public fun toPostingQuery(
         cursor: String?,
+        today: LocalDate,
         limit: Int = PostingQuery.DEFAULT_LIMIT,
-    ): PostingQuery =
-        PostingQuery(
+    ): PostingQuery {
+        val due = deadline.toDueCondition(today)
+        return PostingQuery(
             boardIds = boardIds.sorted(),
             types = types.sortedBy(PostingType::ordinal),
             minScore = minScore,
             unreadOnly = unreadOnly,
+            searchQuery = searchQuery.takeIf { it.isNotEmpty() },
+            dueFrom = due.from,
+            dueTo = due.to,
+            includeNoDueDate = due.includeNoDueDate,
+            includeExpired = due.includeExpired,
             sort = sort,
             cursor = cursor,
             limit = limit,
         )
+    }
 
     /**
-     * 서버 파라미터가 없어 클라이언트가 직접 거르는 조건([deadline]·[searchQuery])을 [postings] 에 적용한다.
+     * 오프라인 스냅샷([FeedSnapshot])에 [deadline]·[searchQuery] 를 적용한다 — **서버에 닿지 못했을 때만** 쓴다.
      *
-     * 조회 결과([GetFeedPageUseCase][com.careercompass.feature.feed.domain.usecase.GetFeedPageUseCase])와
-     * 오프라인 스냅샷 목록이 **같은 코드**를 쓰게 하려고 규칙을 여기 한 곳에 둔다 — 두 자리로 나뉘면 마감일
-     * 조건이 한쪽에만 반영된다.
+     * 온라인 조회는 서버가 거르므로 여기를 지나지 않는다(이슈 #159). 스냅샷은 기본 조회 첫 페이지의 사본이라
+     * 지금 걸린 조건이 반영돼 있지 않고, 서버에 물을 수 없으니 그 조건을 적용할 곳이 클라이언트뿐이다.
      *
-     * 서버 조건(유형·게시판·적합도·읽음)은 여기서 다시 적용하지 않는다. 그건 서버가 판단해 이미 걸러 준
-     * 몫이고, 클라이언트가 흉내 내기 시작하면 온라인 결과와 어긋나는 두 번째 정본이 생긴다.
+     * 마감일은 [toPostingQuery] 가 서버에 싣는 조건과 **같은 판정**이다(`DueCondition.matches`) — 프리셋을
+     * 날짜로 푸는 규칙이 한 곳이라 온라인과 오프라인이 갈리지 않는다.
+     *
+     * 검색은 서버와 같지 않다. 서버는 제목과 파싱 키워드를 뒤지는데 목록 항목([Posting])에는 키워드가 없어
+     * **제목만** 본다. 그래서 오프라인 결과는 서버 결과의 부분집합이다 — 걸려야 할 공고가 빠질 수는 있어도
+     * 안 걸릴 공고가 끼지는 않는다.
+     *
+     * 유형·게시판·적합도·읽음은 여기서 다시 적용하지 않는다. 서버가 판단하는 몫이고, 클라이언트가 흉내 내기
+     * 시작하면 온라인 결과와 어긋나는 두 번째 정본이 생긴다.
      *
      * @param today 「오늘」 기준일. 호출자가 주입한 시계로 만든다.
      */
-    public fun filterClientSide(
+    public fun filterOffline(
         postings: List<Posting>,
         today: LocalDate,
-    ): List<Posting> = postings.filter { matchesDeadline(it, today) && matchesSearch(it) }
-
-    private fun matchesDeadline(
-        posting: Posting,
-        today: LocalDate,
-    ): Boolean =
-        when (deadline) {
-            FeedDeadlineFilter.All -> !posting.isExpired(today)
-            FeedDeadlineFilter.IncludeExpired -> true
-            FeedDeadlineFilter.WithinWeek -> posting.isDueWithin(WEEK_DAYS, today)
-            FeedDeadlineFilter.WithinMonth -> posting.isDueWithin(MONTH_DAYS, today)
-            is FeedDeadlineFilter.Range -> posting.dueDate?.let(deadline::contains) == true
-        }
-
-    private fun Posting.isDueWithin(
-        maxDays: Long,
-        today: LocalDate,
-    ): Boolean = daysUntilDue(today)?.let { it in 0..maxDays } == true
+    ): List<Posting> {
+        val due = deadline.toDueCondition(today)
+        return postings.filter { due.matches(it.dueDate) && matchesSearch(it) }
+    }
 
     private fun matchesSearch(posting: Posting): Boolean = searchQuery.isEmpty() || posting.title.contains(searchQuery, ignoreCase = true)
 
@@ -213,9 +232,36 @@ public class FeedQuery(
          */
         public val ALLOWED_MIN_SCORES: Set<Int> = setOf(60, 80)
 
-        private const val WEEK_DAYS = 7L
-        private const val MONTH_DAYS = 30L
-
         private val DEFAULT: FeedQuery by lazy { FeedQuery() }
     }
 }
+
+/**
+ * 마감일 프리셋을 날짜로 푼 조건 — 서버 쿼리와 오프라인 판정이 같은 값을 쓴다.
+ *
+ * 뜻은 서버의 마감일 조건(BE `PostingQueryService.appendDueConditions`)과 같다. 양 끝을 포함하고, 마감일 없는
+ * 공고는 날짜와 무관하게 [includeNoDueDate] 로만 가른다.
+ */
+private data class DueCondition(
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val includeNoDueDate: Boolean,
+    val includeExpired: Boolean = false,
+) {
+    fun matches(dueDate: LocalDate?): Boolean {
+        if (dueDate == null) return includeNoDueDate
+        return (from == null || !dueDate.isBefore(from)) && (to == null || !dueDate.isAfter(to))
+    }
+}
+
+private fun FeedDeadlineFilter.toDueCondition(today: LocalDate): DueCondition =
+    when (this) {
+        FeedDeadlineFilter.All -> DueCondition(from = today, includeNoDueDate = true)
+        FeedDeadlineFilter.WithinWeek -> DueCondition(from = today, to = today.plusDays(WEEK_DAYS), includeNoDueDate = false)
+        FeedDeadlineFilter.WithinMonth -> DueCondition(from = today, to = today.plusDays(MONTH_DAYS), includeNoDueDate = false)
+        FeedDeadlineFilter.IncludeExpired -> DueCondition(includeNoDueDate = true, includeExpired = true)
+        is FeedDeadlineFilter.Range -> DueCondition(from = start, to = end, includeNoDueDate = false)
+    }
+
+private const val WEEK_DAYS = 7L
+private const val MONTH_DAYS = 30L

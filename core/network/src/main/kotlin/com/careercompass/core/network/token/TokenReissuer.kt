@@ -19,8 +19,23 @@ import javax.inject.Singleton
  * ([Outcome.SessionChanged]).
  *
  * 확정 거절([Outcome.AuthenticationRejected])은 락 안에서 세션 정리까지 끝내고 그 결과를 액세스 토큰에 묶어
- * 공유한다 — 같은 토큰으로 들어온 대기자는 재발급을 치지 않고 같은 결과를 받는다. 일시 실패는 공유하지
- * 않는다(재시도가 성립하는 실패라 캐시하면 복구를 막는다).
+ * 공유한다 — 같은 토큰으로 들어온 대기자는 재발급을 치지 않고 같은 결과를 받는다.
+ *
+ * 일시 실패(전송·5xx·예상 밖)는 그 회전이 진행되는 동안 락을 기다린 호출과, 실패 직후 [TRANSIENT_SHARE_WINDOW_NANOS]
+ * 안에 같은 토큰으로 들어온 호출에만 공유하고 영구 캐시하지 않는다(#79). 뒤쪽 창이 필요한 이유: 같은 순간 401 을
+ * 받은 요청들도 응답이 도착한 순서대로 하나씩 들어오므로, 첫 시도가 빨리 끝나면 같은 묶음의 대기자가 "끝난 뒤" 에
+ * 도착한다. 창이 지난 뒤 새로 들어온 호출은 회전을 다시 시도하므로 복구는 막히지 않는다.
+ *
+ * 공유가 막는 것은 같은 refresh 의 N 회 재전송이다. 서버 정책(2026-12-11 실서버 실측, 정본은 BE `AuthService`):
+ * - `POST /auth/refresh` 는 매번 refresh 를 회전한다.
+ * - 소비된 refresh 를 유예 30초 안에 다시 보내면 200 으로 새 쌍을 준다. 그래서 회전 응답만 유실된 경우에도
+ *   공유 창 뒤의 재시도는 유예 안이면 복구된다.
+ * - 유예 밖에서 소비된 refresh 를 다시 보내면 401 `AUTH_INVALID` 이고 그 기기 세션 전체가 폐기된다(최신 refresh 도
+ *   401). 이때는 확정 거절로 세션을 정리하는 것이 맞다.
+ * - `POST /auth/logout` 은 그 기기의 refresh 만 무효화하고 멱등이다. 액세스 토큰은 로그아웃·폐기 뒤에도 만료까지
+ *   통하므로, 세션 교체 판정은 서버 응답이 아니라 저장 토큰 비교([Outcome.SessionChanged])로 한다.
+ * 유예가 이 경합을 받아 주더라도 대기자 수만큼 회전을 보내면 유예 경계에 걸친 호출이 세션 폐기를 부를 수 있어,
+ * 클라이언트는 한 묶음에서 회전을 한 번만 보낸다.
  */
 @Singleton
 public class TokenReissuer
@@ -83,6 +98,21 @@ public class TokenReissuer
             ) : Failure
         }
 
+        /** 끝난 회전 시도의 일련번호. 호출자는 락 밖에서 이 값을 읽어 「내가 기다리는 동안 끝난 시도」를 가른다. */
+        @Volatile private var finishedAttempts: Long = 0
+
+        private class TransientFailure(
+            val accessToken: String,
+            val attempt: Long,
+            val finishedAtNanos: Long,
+            val failure: Outcome.Failure,
+        )
+
+        private var transientFailure: TransientFailure? = null
+
+        /** 단조 시계. 테스트가 공유 창을 넘기려고 바꾼다. */
+        internal var monotonicNanos: () -> Long = System::nanoTime
+
         private var rejectedAccessToken: String? = null
         private var rejection: Outcome.AuthenticationRejected? = null
 
@@ -97,7 +127,14 @@ public class TokenReissuer
             expectedAccessToken: String,
             trigger: Trigger,
         ): Outcome {
+            val attemptsSeenOnEntry = finishedAttempts
             synchronized(this) {
+                transientFailure?.let { last ->
+                    val sameBatch =
+                        last.attempt > attemptsSeenOnEntry ||
+                            monotonicNanos() - last.finishedAtNanos < TRANSIENT_SHARE_WINDOW_NANOS
+                    if (last.accessToken == expectedAccessToken && sameBatch) return last.failure
+                }
                 // 저장 토큰 비교보다 먼저다 — 세션 정리 뒤엔 저장 토큰이 비어 있어 아래 가드를 그냥 통과한다.
                 rejection?.let { if (expectedAccessToken == rejectedAccessToken) return it }
 
@@ -118,6 +155,8 @@ public class TokenReissuer
                 }
 
                 val rotationResult = runBlocking { authRepository.get().rotateToken() }
+                val attempt = ++finishedAttempts
+                transientFailure = null
                 val rotationException = rotationResult.exceptionOrNull()
                 if (rotationException is SessionEndedException) {
                     lastRotation = null
@@ -128,6 +167,9 @@ public class TokenReissuer
                     expiryTracker.clear()
                     val failure = classifyFailure(rotationException)
                     rememberIfRejected(expectedAccessToken, failure)
+                    if (failure !is Outcome.AuthenticationRejected) {
+                        transientFailure = TransientFailure(expectedAccessToken, attempt, monotonicNanos(), failure)
+                    }
                     reportObservableFailure(failure)
                     return failure
                 }
@@ -207,5 +249,8 @@ public class TokenReissuer
         private companion object {
             /** API_SPEC v0.1 §9 — 토큰 없음/만료·무효는 재로그인만이 해법이다. */
             val REJECTION_CODES = setOf("AUTH_REQUIRED", "AUTH_INVALID")
+
+            /** 같은 순간 실패한 요청 묶음으로 보는 시간. 사용자가 다시 시도하는 간격보다 짧아야 복구를 막지 않는다. */
+            const val TRANSIENT_SHARE_WINDOW_NANOS: Long = 2_000_000_000L
         }
     }
