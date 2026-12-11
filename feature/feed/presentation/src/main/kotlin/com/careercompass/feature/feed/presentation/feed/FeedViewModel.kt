@@ -34,6 +34,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -238,6 +239,7 @@ public class FeedViewModel
             viewModelScope.launch {
                 userProfileRepository.profile.collect { profile -> dispatch(FeedReducerEvent.ProfileChanged(profile)) }
             }
+            loadMissingProfile()
             loadBoards()
             loadTodayCount()
             load()
@@ -790,6 +792,21 @@ public class FeedViewModel
                         .onSuccess { boards -> dispatch(FeedReducerEvent.BoardsLoaded(boards)) }
                         .onFailure { recordFailure(FeedFailureStage.FilterBoards, it) }
                 }
+        }
+
+        /**
+         * 캐시에 프로필이 없으면 한 번 받아 온다(#517).
+         *
+         * 스플래시는 이미 로그인된 사용자의 프로필만 받는다. 온보딩을 마친 계정이 로그인 화면을 거쳐 들어오면
+         * 캐시를 채우는 자리가 없어 인사말이 기본 이름으로 남았다. 값은 위의 구독이 받으므로 여기서는 실패만 기록한다.
+         */
+        private fun loadMissingProfile() {
+            viewModelScope.launch {
+                if (userProfileRepository.profile.first() != null) return@launch
+                userProfileRepository
+                    .refreshProfile()
+                    .onFailure { recordFailure(FeedFailureStage.ProfileLoad, it) }
+            }
         }
 
         private fun loadTodayCount() {

@@ -970,6 +970,40 @@ class FeedViewModelTest {
     }
 
     @Test
+    fun `캐시된 프로필이 없으면 피드가 열릴 때 받아 와 이름을 채운다`() {
+        val profileRepository = FakeUserProfileRepository()
+        var refreshCount = 0
+        profileRepository.onRefreshProfile = {
+            refreshCount++
+            val loaded = profile()
+            profileRepository.profileState.value = loaded
+            Result.success(loaded)
+        }
+
+        val state = viewModel(profileRepository = profileRepository).state.value
+
+        assertEquals(1, refreshCount)
+        assertEquals(profile().name, state.userName)
+    }
+
+    @Test
+    fun `캐시된 프로필이 있으면 피드가 다시 받지 않는다`() {
+        var refreshCount = 0
+        val profileRepository =
+            FakeUserProfileRepository(
+                initialProfile = profile(),
+                onRefreshProfile = {
+                    refreshCount++
+                    Result.success(profile())
+                },
+            )
+
+        viewModel(profileRepository = profileRepository)
+
+        assertEquals(0, refreshCount)
+    }
+
+    @Test
     fun `프로필이 늦게 도착하면 안내도 그때 켜진다`() {
         val repository = FakePostingRepository(initial = listOf(posting(id = 1)))
         val profileRepository = FakeUserProfileRepository()
