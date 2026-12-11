@@ -4,6 +4,7 @@
     <string name="feed_filter_close">닫기</string>
     <string name="feed_filter_category_title">공고 유형</string>
     <string name="feed_filter_board_title">출처 게시판</string>
+    <string name="feed_filter_board_manage">게시판 관리</string>
     <string name="feed_filter_board_empty">등록된 게시판이 없어요</string>
     <string name="feed_filter_board_missing_deleted">사라진 게시판 %1$d개</string>
     <string name="feed_filter_board_missing_deleted_notice">지워진 게시판이라 목록에 없어요. 눌러서 조건에서 뺄 수 있어요.</string>

@@ -212,6 +212,9 @@ public sealed interface FeedFilterEvent {
     /** 목록에 없는 게시판 조건을 한 번에 껐다([FeedFilterUiState.missingBoards]). */
     public data object MissingBoardsCleared : FeedFilterEvent
 
+    /** 「게시판 관리」를 눌렀다 — 시트를 닫고 내 게시판 화면으로 간다(#509). */
+    public data object ManageBoardsClicked : FeedFilterEvent
+
     public data class DeadlineSelected(
         val deadline: FeedDeadlineFilter,
     ) : FeedFilterEvent

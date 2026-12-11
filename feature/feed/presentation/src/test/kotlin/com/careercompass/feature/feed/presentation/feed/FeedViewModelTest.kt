@@ -203,6 +203,18 @@ class FeedViewModelTest {
     }
 
     @Test
+    fun `필터 시트의 게시판 관리는 시트를 닫고 내 게시판으로 보낸다`() {
+        val viewModel = viewModel()
+
+        viewModel.onEvent(FeedUiEvent.FilterRequested)
+        viewModel.onFilterEvent(FeedFilterEvent.ManageBoardsClicked)
+
+        val state = viewModel.state.value
+        assertNull(state.filterDraft)
+        assertEquals(FeedDestination.BoardList, state.pendingNavigation)
+    }
+
+    @Test
     fun `필터 시트는 적용할 때만 조회 조건에 반영된다`() {
         val repository = FakePostingRepository(initial = listOf(posting(id = 1, boardId = 1, score = 80, dueDate = TODAY.plusDays(2))))
         val viewModel = viewModel(postingRepository = repository)

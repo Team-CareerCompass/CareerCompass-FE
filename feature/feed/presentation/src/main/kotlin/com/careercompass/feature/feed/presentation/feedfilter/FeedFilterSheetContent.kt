@@ -11,6 +11,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,7 +93,15 @@ internal fun FeedFilterSheetContent(
                     }
                 }
             }
-            FeedFilterSection(title = stringResource(R.string.feed_filter_board_title)) {
+            FeedFilterSection(
+                title = stringResource(R.string.feed_filter_board_title),
+                action = {
+                    // 게시판을 등록한 뒤 내 게시판으로 가는 유일한 입구다(#509).
+                    TextButton(onClick = { onEvent(FeedFilterEvent.ManageBoardsClicked) }) {
+                        Text(text = stringResource(R.string.feed_filter_board_manage))
+                    }
+                },
+            ) {
                 // 목록이 비어 있어도 조건에 남은 게시판이 있으면 그것만은 그린다 — 그 태그가 조건을 끄는
                 // 유일한 손잡이라, 「등록된 게시판이 없어요」 한 줄로 덮으면 다시 끌 수 없는 조건이 된다.
                 if (state.boards.isEmpty() && state.missingBoards == null) {
@@ -205,10 +214,21 @@ internal fun FeedFilterSheetContent(
 @Composable
 private fun FeedFilterSection(
     title: String,
+    action: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(CareerCompassTheme.spacing.small)) {
-        FeedSectionTitle(text = title)
+        if (action == null) {
+            FeedSectionTitle(text = title)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FeedSectionTitle(text = title, modifier = Modifier.weight(1f))
+                action()
+            }
+        }
         content()
     }
 }
