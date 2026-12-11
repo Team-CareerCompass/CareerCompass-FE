@@ -61,7 +61,6 @@ BE 저장소에 전했다 — 「진행 중이면 기존 것을 돌려준다」 
 
 | 없는 것 | 막히는 기능 | 이슈 |
 | --- | --- | --- |
-| 공고 조회의 검색어·마감일 파라미터 | 클라이언트 필터로 우회 중이라 페이지 경계에서 조건이 샌다. 서버에 요구할 파라미터와 그 의미는 [`posting-query-contract.md`](posting-query-contract.md) | [#159](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/159) · [BE #56](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/56) |
 | refresh 재사용·logout 범위 정책 | refresh 일시 실패의 single-flight 공유 | [#79](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/79) |
 | 공고 파싱 실패를 나타내는 필드 | 「점수 산출 불가」의 두 사유(프로필 미입력 / 파싱 실패)를 화면이 가를 수 없다 | [#200](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/200) |
 | 직무·학교 목록 엔드포인트 | 온보딩의 두 피커가 로컬 상수로 돈다 | — |
@@ -73,6 +72,10 @@ BE 저장소에 전했다 — 「진행 중이면 기존 것을 돌려준다」 
 | For You 추천 응답의 공고 요약 | 추천 카드가 `postingId` 만 받아 제목·기관·마감을 못 그린다. 건마다 §5 의 공고 상세를 다시 읽는 우회는 한 화면(최대 11건)에 11번의 왕복을 만든다 | [#191](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/191) |
 | `GET /notifications` 의 응답 스키마 | 알림 목록 화면 | [#195](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/195) |
 | 쓰기 응답의 형태 | API_SPEC §2 의 `PATCH /users/me`·`PUT /users/me/job-interests`·`PUT /users/me/tags` 와 §3·§4 의 쓰기에 **응답 예시가 없다.** 앱은 `PATCH /users/me` 가 `GET` 과 같은 전체 객체를 준다고 보고 `requireData()` 로 읽어 SESSION 캐시를 갈아 끼우고, `PUT job-interests`·`PUT tags` 는 `requireOk()` 로 `ok` 만 본다. 서버가 `{"ok":true}` 나 부분 객체를 주면 저장은 됐는데 앱은 `EMPTY_DATA` 로 「저장 실패」를 보고하고 캐시도 그대로여서, 온보딩 Step 1 이 「다음」에서 막힌다. 형태가 확정되면 앱이 맞춘다 | [#355](https://github.com/Team-CareerCompass/CareerCompass-FE/issues/355) · [BE #3](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/3) · [BE #15](https://github.com/Team-CareerCompass/CareerCompass-BE/issues/15) 확정 대기 |
+
+## 공고 조회의 검색어·마감일 (#159 판정)
+
+`GET /postings` 가 검색어(`q`)와 마감일 범위(`dueFrom`·`dueTo`)를 받게 되어, 앱은 조건을 서버에 싣고 클라이언트 필터 우회를 걷어냈다. 클라이언트 필터는 오프라인 스냅샷을 보여 줄 때만 남는다. 파라미터의 이름·형식·경계·검색 대상은 [`posting-query-contract.md`](posting-query-contract.md) 가 정본이다.
 
 ## 지원서 스트림의 계약 (§6 의 빈 곳, #182 판정)
 
