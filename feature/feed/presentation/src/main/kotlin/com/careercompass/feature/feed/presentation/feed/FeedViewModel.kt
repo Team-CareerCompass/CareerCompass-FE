@@ -475,6 +475,13 @@ public class FeedViewModel
                     }
                 }
 
+                FeedFilterEvent.ManageBoardsClicked -> {
+                    // 시트를 닫고 간다 — 열어 둔 채 떠나면 돌아왔을 때 지워졌을 수도 있는 게시판의 태그가
+                    // 초안에 남는다. 고르던 조건은 「닫기」와 같이 버린다.
+                    dispatch(FeedReducerEvent.FilterDraftChanged(null))
+                    dispatch(FeedReducerEvent.NavigationRequested(FeedDestination.BoardList))
+                }
+
                 FeedFilterEvent.MissingBoardsCleared -> {
                     // 목록에 없는 id 만 턴다. 사용자의 손짓으로만 지우는 이유 — 목록을 못 받았을 수도 있어
                     // (#155) 앱이 알아서 버리면 잠깐 끊긴 사이 사용자의 조건이 사라진다.

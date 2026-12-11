@@ -65,6 +65,17 @@ class FeedFilterSheetContentTest {
     }
 
     @Test
+    fun boardSection_offersManageBoardsEntry() {
+        // 게시판을 등록한 뒤 내 게시판으로 가는 입구는 이 버튼뿐이다(#509).
+        val events = mutableListOf<FeedFilterEvent>()
+        composeRule.setFilterContent(state = sampleState(), onEvent = events::add)
+
+        composeRule.onNodeWithText("게시판 관리").performClick()
+
+        assertEquals(listOf<FeedFilterEvent>(FeedFilterEvent.ManageBoardsClicked), events)
+    }
+
+    @Test
     fun emptyBoards_showEmptyCaption() {
         composeRule.setFilterContent(state = sampleState(boards = emptyList()))
 
